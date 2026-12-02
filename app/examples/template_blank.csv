@@ -1,0 +1,4 @@
+timestamp,machine,energy_kwh,power_kw,state,items,cycle_time,stop_reason,product
+2022-09-01 08:00,Press 1,3.1,,Production,12,62.0,,P-104
+2022-09-01 08:15,Press 1,3.4,,Production,14,60.5,,P-104
+2022-09-01 08:30,Press 1,0.6,,Standby,0,,,P-104

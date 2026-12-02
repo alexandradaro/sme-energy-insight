@@ -1,0 +1,55 @@
+{
+  "selected_model": {
+    "model": "XGBoost",
+    "feature_set": "Energy-only"
+  },
+  "best_configurations": {
+    "XGBoost | Energy-only": {
+      "target_form": "change",
+      "objective": "reg:absoluteerror",
+      "max_depth": 6,
+      "n_estimators": 600
+    },
+    "Random Forest | Energy-only": {
+      "target_form": "level",
+      "max_features": 1.0,
+      "min_samples_leaf": 20
+    },
+    "Linear Regression | Energy-only": {
+      "target_form": "level"
+    },
+    "XGBoost | Full": {
+      "target_form": "change",
+      "objective": "reg:absoluteerror",
+      "max_depth": 6,
+      "n_estimators": 600
+    },
+    "Random Forest | Full": {
+      "target_form": "change",
+      "max_features": 0.5,
+      "min_samples_leaf": 20
+    },
+    "Linear Regression | Full": {
+      "target_form": "level"
+    }
+  },
+  "mase_scale_overall_kwh": 0.2836779353930906,
+  "cv_fold_windows_local": [
+    [
+      "2021-08-01",
+      "2021-10-01"
+    ],
+    [
+      "2021-10-01",
+      "2021-12-01"
+    ],
+    [
+      "2021-12-01",
+      "2022-02-01"
+    ],
+    [
+      "2022-02-01",
+      "2022-04-01"
+    ]
+  ]
+}

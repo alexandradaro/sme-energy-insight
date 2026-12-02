@@ -1,0 +1,14 @@
+# Python and test caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Raw dataset files (download from the dataset's GitHub page; not redistributed here)
+company_A.csv
+company_A_labelled_subset.csv
+company_B.csv
+company_B.zip
+
+# Local settings and system files
+.streamlit/secrets.toml
+.DS_Store

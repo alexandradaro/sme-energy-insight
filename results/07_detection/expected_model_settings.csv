@@ -1,0 +1,9 @@
+Company,Model,Version,Loss,max_depth,n_estimators,Configurations searched,CV MAE (kWh)
+A,Linear Regression,Context-free,Squared error (least squares),-,-,1,2.0942
+A,Linear Regression,With context,Squared error (least squares),-,-,1,1.0542
+A,XGBoost,Context-free,Absolute error,6,600,8,1.7246
+A,XGBoost,With context,Absolute error,6,300,8,0.3974
+B,Linear Regression,Context-free,Squared error (least squares),-,-,1,31.8566
+B,Linear Regression,With context,Squared error (least squares),-,-,1,24.078
+B,XGBoost,Context-free,Absolute error,6,600,8,29.0454
+B,XGBoost,With context,Absolute error,6,600,8,12.0345

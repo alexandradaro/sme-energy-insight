@@ -1,0 +1,171 @@
+{
+  "A": {
+    "target": "energy_kwh",
+    "persistence_baseline": "energy_lag_1h",
+    "forecasting_features": [
+      "asset",
+      "energy_lag_1h",
+      "energy_lag_2h",
+      "energy_lag_3h",
+      "energy_lag_24h",
+      "energy_lag_168h",
+      "energy_roll_mean_24h",
+      "status_2_share_lag_1h",
+      "status_3_share_lag_1h",
+      "items_per_min_lag_1h",
+      "hour_of_day",
+      "day_of_week",
+      "is_weekend",
+      "is_public_holiday",
+      "is_shutdown"
+    ],
+    "forecasting_features_energy_only": [
+      "asset",
+      "energy_lag_1h",
+      "energy_lag_2h",
+      "energy_lag_3h",
+      "energy_lag_24h",
+      "energy_lag_168h",
+      "energy_roll_mean_24h",
+      "hour_of_day",
+      "day_of_week",
+      "is_weekend",
+      "is_public_holiday",
+      "is_shutdown"
+    ],
+    "production_lag_features": [
+      "status_2_share_lag_1h",
+      "status_3_share_lag_1h",
+      "items_per_min_lag_1h"
+    ],
+    "detection_features": [
+      "asset",
+      "status_1_share",
+      "status_2_share",
+      "status_3_share",
+      "items_per_min",
+      "cycle_time_mean",
+      "status_time_mean",
+      "hour_of_day",
+      "day_of_week",
+      "is_public_holiday",
+      "is_shutdown",
+      "is_weekend"
+    ],
+    "held_back": [
+      "product",
+      "hours_since_gap",
+      "dominant_status",
+      "dominant_status_run_hours",
+      "suspect_records"
+    ],
+    "categorical": [
+      "asset"
+    ],
+    "suspect_threshold_kw": {
+      "0": 132.0,
+      "1": 50.109,
+      "2": 15.0,
+      "3": 9.0,
+      "4": 3.0,
+      "5": 45.0,
+      "6": 97.099,
+      "7": 73.37,
+      "8": 137.51
+    }
+  },
+  "B": {
+    "target": "energy_kwh",
+    "persistence_baseline": "energy_last_observed",
+    "forecasting_features": [
+      "asset",
+      "energy_last_observed",
+      "hours_since_last_observed",
+      "energy_prev_window_hour",
+      "energy_same_hour_prev_working_day",
+      "energy_prev_9_window_hours_mean",
+      "production_share_prev_window_hour",
+      "standby_share_prev_window_hour",
+      "is_first_window_hour",
+      "hour_of_day",
+      "day_of_week",
+      "is_public_holiday",
+      "is_shutdown"
+    ],
+    "forecasting_features_energy_only": [
+      "asset",
+      "energy_last_observed",
+      "hours_since_last_observed",
+      "energy_prev_window_hour",
+      "energy_same_hour_prev_working_day",
+      "energy_prev_9_window_hours_mean",
+      "is_first_window_hour",
+      "hour_of_day",
+      "day_of_week",
+      "is_public_holiday",
+      "is_shutdown"
+    ],
+    "production_lag_features": [
+      "production_share_prev_window_hour",
+      "standby_share_prev_window_hour"
+    ],
+    "detection_features": [
+      "asset",
+      "production_share",
+      "machineon_share",
+      "standby_share",
+      "loading_share",
+      "tooling_share",
+      "alarm_share",
+      "hour_of_day",
+      "day_of_week",
+      "is_public_holiday",
+      "is_shutdown"
+    ],
+    "held_back": [
+      "alarm_loading_min",
+      "alarm_tooling_min",
+      "alarm_maintenance_min",
+      "alarm_support_min",
+      "alarm_other_min",
+      "hours_since_gap",
+      "dominant_status",
+      "dominant_status_run_hours",
+      "suspect_records"
+    ],
+    "categorical": [
+      "asset"
+    ],
+    "suspect_threshold_kw": {
+      "0": 29.279,
+      "1": 385.533,
+      "2": 109.572,
+      "3": 745.564,
+      "4": 1105.053,
+      "5": 835.062,
+      "6": 158.222,
+      "7": 260.492,
+      "8": 910.376,
+      "9": 811.781,
+      "10": 336.79,
+      "11": 29.063,
+      "12": 99.127,
+      "13": 532.643,
+      "14": 43.427,
+      "15": 104.184,
+      "16": 206.857,
+      "17": 57.974
+    }
+  },
+  "split_boundaries_local": {
+    "A": {
+      "train_end": "2022-04-01",
+      "validation_end": "2022-07-01"
+    },
+    "B": {
+      "train_end": "2022-07-01",
+      "validation_end": "2022-09-01"
+    }
+  },
+  "timezone": "Europe/Rome"
+}

@@ -1,0 +1,14 @@
+Company,Machine,Local start hour,Days,Events,Candidate excess (kWh),Mean excess per event (kWh),Typical duration (hours),Main state,Weekdays,First and last date
+A,8,06:00,16,16,95.60037619868913,5.975023512418071,1.0,Manual production,"Mon, Tue, Wed, Thu, Fri",2022-08-01 to 2022-10-19
+A,1,06:00,9,9,40.71095855037372,4.523439838930413,1.0,Manual production,"Tue, Wed, Thu, Fri",2022-08-24 to 2022-10-19
+A,6,06:00,9,9,33.72539849082629,3.7472664989806983,1.0,Manual production,"Mon, Tue, Wed, Thu, Fri",2022-09-19 to 2022-10-21
+A,0,06:00,9,9,28.627653479576114,3.1808503866195683,1.0,Manual production,"Mon, Tue, Wed, Thu, Fri",2022-07-18 to 2022-10-19
+A,7,06:00,8,8,23.952014103531837,2.9940017629414797,1.0,Manual production,"Mon, Tue, Wed, Thu",2022-07-18 to 2022-10-17
+A,8,05:00,4,4,21.121878013014793,5.280469503253698,1.0,Manual production,"Mon, Tue, Fri",2022-07-25 to 2022-10-11
+A,8,04:00,4,4,18.37094317873319,4.592735794683297,1.0,Manual production,"Mon, Wed, Thu",2022-07-11 to 2022-10-13
+A,0,08:00,4,4,13.212505261103312,3.303126315275828,1.0,Manual production,"Mon, Tue, Thu, Fri",2022-07-07 to 2022-10-18
+A,5,20:00,5,5,11.571955264442495,2.314391052888499,1.0,Manual production,"Mon, Tue, Wed",2022-07-25 to 2022-10-19
+A,3,19:00,4,4,4.561839707195759,1.1404599267989397,1.5,Manual production,"Mon, Tue, Thu, Fri",2022-09-05 to 2022-10-18
+A,2,06:00,3,3,1.8245353355552212,0.6081784451850737,1.0,Manual production,"Mon, Thu, Fri",2022-07-18 to 2022-10-13
+A,4,06:00,5,5,1.0989512751499813,0.21979025502999625,1.0,Manual production,"Mon, Fri",2022-07-18 to 2022-10-07
+A,4,08:00,3,3,0.5116090178489685,0.1705363392829895,1.0,Automatic production,"Tue, Wed, Thu",2022-07-12 to 2022-07-14

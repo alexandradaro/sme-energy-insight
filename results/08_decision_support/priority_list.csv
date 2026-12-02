@@ -1,0 +1,23 @@
+Company,Machine,Candidate excess (kWh),Candidate excess per week (kWh),Candidate events,Main state of candidate excess,Recurring pattern,Non-production energy above best level (kWh),Inconsistent production records (kWh),Suggested first check,Priority
+A,8,173.20563868464845,10.274910769428297,32.0,Manual production,06:00 on 16 days; 05:00 on 4 days; 04:00 on 4 days,382.8767676767677,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",1
+A,1,67.60401748369138,4.01040781682915,14.0,Manual production,06:00 on 9 days,222.1671717171717,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",2
+A,0,65.57018501010506,3.8897567378875886,21.0,Manual production,06:00 on 9 days; 08:00 on 4 days,760.5873737373737,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",3
+A,6,39.87466406325499,2.36544617324394,11.0,Manual production,06:00 on 9 days,141.9020202020202,744.9017057757486,"Check whether the production counter was recording, or whether the machine was idling in automatic mode without producing. Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",4
+A,7,35.931436977452705,2.131525922391262,12.0,Manual production,06:00 on 8 days,257.16565656565655,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",5
+A,5,22.60026065674093,1.340693428789716,11.0,Manual production,20:00 on 5 days,234.02777777777777,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",6
+A,3,15.531134242398872,0.9213384720067127,15.0,Manual production,19:00 on 4 days,80.27727272727273,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",7
+A,4,6.209938559060295,0.36838618570696663,30.0,Manual production,06:00 on 5 days; 08:00 on 3 days,50.46262626262626,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",8
+A,2,2.410274352088119,0.1429823768187867,4.0,Manual production,06:00 on 3 days,81.14141414141415,0.0,"Check how the machine is operated in manual mode at these times (set-up, adjustments, running without output).",9
+B,9,658.5789158984376,60.658584359066616,3.0,Production,-,2591.510329739018,0.0,"Compare process settings, products and output in flagged hours with normal production hours.",1
+B,4,472.33304514092845,43.504359420874984,4.0,Production,-,2004.3529236033405,0.0,"Compare process settings, products and output in flagged hours with normal production hours.",2
+B,10,318.05822440592453,29.294836458440415,4.0,Production,-,1167.3153309497638,0.0,"Compare process settings, products and output in flagged hours with normal production hours.",3
+B,8,132.66762593196614,12.21938659899688,1.0,Production,-,845.5748186321773,0.0,"Compare process settings, products and output in flagged hours with normal production hours.",4
+B,5,88.78170311472118,8.177262128987477,1.0,Production,-,310.9647843225209,0.0,"Compare process settings, products and output in flagged hours with normal production hours.",5
+B,12,7.603741402336121,0.7003446028467479,2.0,Production,-,649.9355931206709,0.0,"Compare process settings, products and output in flagged hours with normal production hours.",6
+B,Other machines,6.398012141166248,0.5892905919495228,2.0,MachineOn,-,2391.7696181222796,0.0,Check whether the machine is left switched on without producing before or after production.,7
+B,0,0.0,0.0,0.0,-,-,123.37389427801938,0.0,Check standby settings and whether the machine can be switched off when idle.,8
+B,1,0.0,0.0,0.0,-,-,3295.001173132872,0.0,Check standby settings and whether the machine can be switched off when idle.,9
+B,2,0.0,0.0,0.0,-,-,423.2704474217576,0.0,Check standby settings and whether the machine can be switched off when idle.,10
+B,3,0.0,0.0,0.0,-,-,686.2301602164555,0.0,Check standby settings and whether the machine can be switched off when idle.,11
+B,6,0.0,0.0,0.0,-,-,183.66745150601048,0.0,Check standby settings and whether the machine can be switched off when idle.,12
+B,7,0.0,0.0,0.0,-,-,513.1904327147827,0.0,Check standby settings and whether the machine can be switched off when idle.,13

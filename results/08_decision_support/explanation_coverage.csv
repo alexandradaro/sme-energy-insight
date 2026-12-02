@@ -1,0 +1,9 @@
+Company,Group,Events,Excess (kWh),Share of flagged excess (%)
+A,Explained,12,41.09867808782693,3.382780053309781
+A,Unexplained,10,11.996358160757358,0.9874050209558869
+A,Not checkable,140,416.9411918686835,34.31790054761744
+A,Production records inconsistent with machine state,18,744.9017057757486,61.311914378116896
+B,Explained,20,1464.005292707196,46.499585251937866
+B,Unexplained,17,1684.4212680354801,53.50041474806213
+B,Not checkable,0,0.0,0.0
+B,Production records inconsistent with machine state,0,0.0,0.0
