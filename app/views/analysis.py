@@ -3,13 +3,14 @@
 Each page works on one data source, chosen in the sidebar: the Company A or B study example, or the user's upload.
 Results are computed once per session and kept in st.session_state (no cross-session cache; see DESIGN_DECISIONS G1).
 """
+import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-from sme_energy import run_study
+from sme_energy.builtin import load_study_results
 from sme_energy.upload_steps import run_upload_steps
 
 CONTENT = Path(__file__).resolve().parents[1] / 'content'
@@ -34,14 +35,8 @@ def upload_ready():
 
 
 def study_results(company):
-    """A built-in example, normalised for the pages."""
-    res = run_study(company)
-    checked = res['step4']['checked']
-    return {'source': company, 'is_upload': False, 'weeks': res['weeks'], 'checked': checked,
-            **{f'step{i}': res[f'step{i}'] for i in range(1, 6)},
-            'steps': {i: (True, '') for i in (1, 2, 3, 4, 5)},
-            'period': f"Test period {checked['hour_local'].min():%d %b %Y} to {checked['hour_local'].max():%d %b %Y}",
-            'warnings': []}
+    """A built-in example: the saved step results (app/builtin/), computed by tools/build_builtin_results.py."""
+    return load_study_results(company)
 
 
 def upload_results():
@@ -49,8 +44,11 @@ def upload_results():
     report, settings, mapping = s['upload_report'], s['upload_settings'], s.get('upload_mapping', {})
     key = (s['prepared_key'], repr(report.steps))
     if s.get('upload_results_key') != key:
-        with st.spinner("Running the analysis on your data"):
+        started = time.time()
+        with st.spinner("Running the analysis on your data. On the online app this usually takes under a minute; "
+                        "long files with many machines take longer."):
             res = run_upload_steps(s['upload_grid'], s['upload_frame'], s['upload_summary'], settings, mapping, report.steps)
+        s['upload_seconds'] = time.time() - started
         checked = res['checked']
         summary = s['upload_summary']
         period = (f"Checked period {checked['hour_local'].min():%d %b %Y} to {checked['hour_local'].max():%d %b %Y}"
@@ -66,23 +64,39 @@ def results(source):
         return upload_results()
     key = f'study_{source}'
     if key not in st.session_state:
-        with st.spinner(f"Computing the {SOURCES[source]} (about 5 seconds)"):
+        with st.spinner(f"Loading the {SOURCES[source]}"):
             st.session_state[key] = study_results(source)
     return st.session_state[key]
 
 
+def _keep(widget_key, store_key):
+    st.session_state[store_key] = st.session_state[widget_key]
+
+
 def sidebar():
+    """Data source and tariff, kept across pages.
+
+    The choices live in ordinary session values ('analysis_source', 'tariff'), which Streamlit keeps when the user
+    changes page; widget values themselves are cleared when a page that does not show the widget runs.
+    """
+    s = st.session_state
     options = ['A', 'B'] + (['upload'] if upload_ready() else [])
-    if st.session_state.get('analysis_source') not in options:
-        st.session_state['analysis_source'] = 'upload' if upload_ready() else 'B'
-    source = st.sidebar.radio("Data", options, format_func=SOURCES.get, key='analysis_source')
+    if s.get('analysis_source') not in options:
+        s['analysis_source'] = 'upload' if upload_ready() else 'B'
+    s['_source_widget'] = s['analysis_source']
+    source = st.sidebar.radio("Data", options, format_func=SOURCES.get, key='_source_widget',
+                              on_change=_keep, args=('_source_widget', 'analysis_source'))
     if not upload_ready():
         st.sidebar.caption("Upload your own data on the Upload page to analyse it here.")
-    if 'tariff' not in st.session_state:
-        upload_tariff = getattr(st.session_state.get('upload_settings'), 'tariff_r_per_kwh', None)
-        st.session_state['tariff'] = float(upload_tariff or 0.0)
-    st.sidebar.number_input("Tariff (rand per kWh)", min_value=0.0, step=0.1, key='tariff',
+    if 'tariff' not in s:
+        upload_tariff = getattr(s.get('upload_settings'), 'tariff_r_per_kwh', None)
+        s['tariff'] = float(upload_tariff or 0.0)
+    s['_tariff_widget'] = float(s['tariff'])
+    st.sidebar.number_input("Tariff (rand per kWh)", min_value=0.0, step=0.1, key='_tariff_widget',
+                            on_change=_keep, args=('_tariff_widget', 'tariff'),
                             help="Converts kWh to rand. Leave at 0 to show kWh only.")
+    if source == 'upload' and s.get('upload_seconds') is not None:
+        st.sidebar.caption(f"Analysis of your data took {s['upload_seconds']:.0f} seconds.")
     return source
 
 

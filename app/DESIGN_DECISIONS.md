@@ -216,9 +216,19 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
 - **Test:** `test_analysis_pages.py::test_tariff_adds_rand_columns`.
 
 **H3. Data source and computing**
-- **Value:** every analysis page analyses one source, chosen in the sidebar: the Company A or B study example, or the user's upload (offered once an upload has been prepared). A study example is computed once per session (about 5 seconds) and kept in that session. An upload's results are recomputed whenever the file, the settings or the state mapping change. A step that cannot run on the upload shows the reason from the data-length rules (A4).
-- **Reason:** keeping results in the session, with no cross-session cache, keeps the privacy rule (G1) simple and testable.
-- **Tests:** `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`.
+- **Value:**
+  - **Data source:** every analysis page analyses one source, chosen in the sidebar: the Company A or B study example, or the user's upload (offered once an upload has been prepared). The chosen source and the tariff are kept across pages.
+  - **Study examples:** their step results are computed once on the author's computer with the reproduction-tested code (`tools/build_builtin_results.py`) and saved in `app/builtin/`. The app loads them instead of retraining.
+  - **Uploads:** an upload's results are computed in the session, and recomputed whenever the file, the settings or the state mapping change. The sidebar shows how long the last analysis of the upload took. A step that cannot run on the upload shows the reason from the data-length rules (A4).
+  - **Processors:** XGBoost uses the number of processors the app may actually use (from the container's CPU quota), not every processor the host reports. On an ordinary computer the two are equal, so results are unchanged.
+- **Reason:**
+  - On Streamlit Community Cloud, step 5 for a study example was still computing after more than 3 minutes (2 December 2026). The most likely cause was XGBoost starting one thread per host processor inside a container limited to one or two. On the author's computer, the same computation takes 3 seconds with one processor.
+  - Loading saved results removes the risk for the examples. They cannot change, and the reproduction test still recomputes everything locally.
+  - The choice of data source was lost when the user changed page, because Streamlit clears a widget's value when a page that does not show the widget runs. The choice is therefore stored separately from the widget.
+  - Keeping results in the session, with no cross-session cache, keeps the privacy rule (G1) simple and testable.
+- **Measured (author's computer, one processor):** for the example uploads, checking and preparation take about 1 second, steps 1–5 take 1–3 seconds and the forecast about 1 second. Times on the online app are shown in the sidebar after each analysis.
+- **Decided by:** the author (saved study results, kept choices: 2 December 2026).
+- **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
 
 **H4. Limits page**
 - **Value:** the Limits page (`content/limits.md`) states what the results cannot show. Every figure it quotes is checked against the saved results of notebook 07 or recomputed from the Company A example file:

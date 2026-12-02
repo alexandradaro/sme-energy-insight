@@ -1,0 +1,59 @@
+"""Saved built-in results (app/builtin/) must equal a fresh computation with the code the reproduction test checks."""
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+APP = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(APP))
+
+from sme_energy.builtin import builtin_path, compute_study_results, load_study_results   # noqa: E402
+
+
+@pytest.mark.parametrize('company', ['A', 'B'])
+def test_saved_results_equal_fresh_computation(company):
+    assert builtin_path(company).exists(), "run tools/build_builtin_results.py"
+    saved, fresh = load_study_results(company), compute_study_results(company)
+    pd.testing.assert_frame_equal(saved['checked'], fresh['checked'])
+    pd.testing.assert_frame_equal(saved['step4']['events'], fresh['step4']['events'])
+    pd.testing.assert_frame_equal(saved['step4']['thresholds'], fresh['step4']['thresholds'])
+    pd.testing.assert_frame_equal(saved['step2']['table'], fresh['step2']['table'])
+    pd.testing.assert_frame_equal(saved['step3']['by_machine'], fresh['step3']['by_machine'])
+    for name in ('priority', 'ranking', 'recurring', 'coverage', 'heatmap'):
+        pd.testing.assert_frame_equal(saved['step5'][name], fresh['step5'][name])
+    pd.testing.assert_frame_equal(saved['step1']['coverage'], fresh['step1']['coverage'])
+    assert saved['step5']['candidate_total_kwh'] == fresh['step5']['candidate_total_kwh']
+
+
+def test_saved_totals_are_the_studys():
+    assert round(load_study_results('A')['step5']['candidate_total_kwh']) == 429
+    assert round(load_study_results('B')['step5']['candidate_total_kwh']) == 1684
+
+
+# ---------------------------------------------------------------- choices kept across pages
+
+def run_page(app_dir, name):
+    import sys
+    sys.path.insert(0, app_dir)
+    from views import analysis
+    getattr(analysis, name)()
+
+
+def test_source_and_tariff_kept_in_session_values():
+    """A choice made with the sidebar is stored in 'analysis_source' / 'tariff', which Streamlit keeps across pages,
+    and the next page's sidebar starts from it."""
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_function(run_page, args=(str(APP), 'forecast_page'), default_timeout=120)
+    at.session_state['analysis_source'] = 'B'
+    at.run()
+    at.sidebar.radio[0].set_value('A').run()
+    at.sidebar.number_input[0].set_value(2.0).run()
+    assert at.session_state['analysis_source'] == 'A' and at.session_state['tariff'] == 2.0
+
+    nxt = AppTest.from_function(run_page, args=(str(APP), 'step5_page'), default_timeout=120)
+    nxt.session_state['analysis_source'] = at.session_state['analysis_source']
+    nxt.session_state['tariff'] = at.session_state['tariff']
+    nxt.run()
+    assert not nxt.exception, nxt.exception
+    assert nxt.sidebar.radio[0].value == 'A' and nxt.sidebar.number_input[0].value == 2.0

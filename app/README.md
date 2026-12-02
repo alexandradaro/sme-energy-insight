@@ -20,6 +20,7 @@ dataset authors' terms. The repository licence (MIT) covers the code only.
 | `sme_energy/priorities.py` | 5 Priorities, recurring patterns, first checks | 08 |
 | `sme_energy/forecast.py` | Forecast screen (saved 05/06 test predictions) | 05, 06 |
 | `sme_energy/pipeline.py` | Runs steps 1–5 for a built-in example | – |
+| `sme_energy/builtin.py`, `builtin/`, `tools/build_builtin_results.py` | Saved step results for Companies A and B, loaded by the app; rebuild with the tool after any analysis-code change | – |
 | `tests/test_reproduction.py` | Reproduction test against the saved results of 05–08 | – |
 | `sme_energy/template.py` | Input template, upload validation, data-length rules, state mapping | – |
 | `sme_energy/prepare.py` | Preparing uploads: hourly energy, coverage, calendar (country holidays + typed days), shutdowns, suspect values, split by date | 04 rules |

@@ -19,8 +19,29 @@ FALSE_ALARM_LIMIT_PCT = 2.0
 CANDIDATE_GROUPS = ['Unexplained', 'Not checkable']
 INCONSISTENT_LABEL = 'Production records inconsistent with machine state'
 
+def available_cpus():
+    """Processors this process may actually use.
+
+    os.cpu_count() can report the host's processors inside a container (such as Streamlit Community Cloud) that is
+    limited to one or two; XGBoost with n_jobs=-1 would then start far too many threads. On an ordinary computer this
+    equals os.cpu_count(), so results are the same as with n_jobs=-1.
+    """
+    import math
+    import os
+    count = os.cpu_count() or 1
+    if hasattr(os, 'sched_getaffinity'):
+        count = min(count, len(os.sched_getaffinity(0)))
+    try:                                                       # cgroup v2 CPU quota, e.g. "200000 100000"
+        quota, period = open('/sys/fs/cgroup/cpu.max').read().split()[:2]
+        if quota != 'max':
+            count = min(count, max(1, math.ceil(int(quota) / int(period))))
+    except (OSError, ValueError):
+        pass
+    return max(1, count)
+
+
 XGB_FIXED = dict(tree_method='hist', learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
-                 n_jobs=-1, random_state=RANDOM_STATE)
+                 n_jobs=available_cpus(), random_state=RANDOM_STATE)
 
 STATE_LABELS = {'status_1_share': 'Manual production', 'status_2_share': 'Automatic production', 'status_3_share': 'Alarm',
                 'production_share': 'Production', 'machineon_share': 'MachineOn', 'standby_share': 'Standby',
