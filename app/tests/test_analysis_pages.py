@@ -155,3 +155,40 @@ def test_limits_figures_match_saved_results(upload_a):
     # Reported from the online app by the author (2 December 2026); not computable here (DESIGN_DECISIONS G5)
     for online in ('2.72%', '50 events', '283 kWh'):
         assert online in text, online
+
+
+# ---------------------------------------------------------------- presentation (walkthrough fixes, 2 December 2026)
+
+def test_tables_show_up_to_20_rows():
+    from views.analysis import table_height
+    assert table_height(5) < table_height(20) == table_height(50)        # longer tables scroll inside
+    assert table_height(20) >= 38 + 20 * 35
+
+
+def test_priority_table_fits_and_wraps(study_b):
+    at = page('step5_page', {'study_B': study_b, 'analysis_source': 'B'})
+    table = at.table[0].value
+    assert 'Suggested first check' in table.columns and 'Machine' in table.columns
+    assert len(table.columns) <= 8                                       # key columns only; all in the download
+    assert 'Other machines' in set(table['Machine'])
+
+
+def test_heatmap_labelled_machine(study_b):
+    at = page('step5_page', {'study_B': study_b, 'analysis_source': 'B'})
+    heatmap = at.dataframe[-1].value
+    assert heatmap.columns[0] == 'Machine' and 'machine_label' not in heatmap.columns
+
+
+@pytest.mark.parametrize('source', ['B', 'upload'])
+def test_chart_opens_on_most_candidate_excess(study_b, upload_a, source):
+    from views.analysis import default_chart_choice
+    session = {'study_B': study_b, 'analysis_source': 'B'} if source == 'B' else {**upload_a, 'analysis_source': 'upload'}
+    checked = (study_b if source == 'B' else upload_a['upload_results'])['step4']['checked']
+    machine, week = default_chart_choice(checked)
+    weekly = checked.assign(week=checked['hour_local'].dt.tz_localize(None).dt.to_period('W')).groupby(
+        ['asset', 'week'])['candidate_excess_kwh'].sum()
+    assert weekly.max() > 0 and weekly.idxmax()[0] == machine
+    at = page('step4_page', session)
+    values = [s.value for s in at.selectbox]
+    assert machine in values and week in values
+    assert not any('0 flagged hours' in c.value for c in at.caption)

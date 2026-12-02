@@ -265,6 +265,17 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
 - **Value:** every results table on the analysis pages has a "Download table (CSV)" button. The file is built in memory in the user's browser session; nothing is saved on the server.
 - **Tests:** `test_analysis_pages.py::test_pages_on_study_example` (a download button on every page); `test_privacy.py::test_no_cache_writes_or_logging_in_app_code`.
 
+
+**H6. Presentation of tables and charts**
+- **Value:**
+  - Tables show up to 20 rows without scrolling inside the table. Longer tables scroll, and their CSV download holds every row.
+  - Step 5's priority list shows the key columns: priority, machine, candidate excess, events, main state, recurring pattern, idle energy above the best level, inconsistent records (when any) and the suggested first check. It is a static table, so the first checks wrap instead of being cut off. The download holds every column.
+  - Machine columns are wide enough for "Other machines". The Step 5 heatmap's first column is labelled "Machine", and its hours are written as 08:00 and so on.
+  - Step 4's chart opens on the machine and week with the most candidate excess (or else the most flagged hours) for both study examples and uploads.
+  - On the Upload page, the shift fields appear only when "Shifts on set days" is chosen. The working-pattern choice sits above the settings form so that the fields appear at once.
+- **Reason:** walkthrough screenshots of the live app (2 December 2026) showed the priority table cut off at the right, tables of 10 visible rows, a chart opening on a week with no flags, the internal label `machine_label`, and shift fields shown for 24/7 plants.
+- **Decided by:** the author (2 December 2026).
+- **Tests:** `test_analysis_pages.py::test_tables_show_up_to_20_rows`, `::test_priority_table_fits_and_wraps`, `::test_heatmap_labelled_machine`, `::test_chart_opens_on_most_candidate_excess`, `test_upload_page.py::test_shift_fields_only_for_shift_plants`.
 ---
 
 ## I. Forecast

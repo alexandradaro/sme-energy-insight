@@ -33,3 +33,13 @@ def test_upload_page_waits_for_file():
     at.run()
     assert not at.exception and not at.error
     assert 'upload_report' not in at.session_state
+
+
+def test_shift_fields_only_for_shift_plants():
+    at = AppTest.from_file(str(APP / 'views' / 'upload.py'), default_timeout=120)
+    at.run()
+    labels = lambda: [n.label for n in at.number_input] + [m.label for m in at.multiselect]
+    assert 'First working hour' not in labels() and 'Working days' not in labels()      # 24/7 is the default
+    pattern = next(r for r in at.radio if r.label == 'Working pattern')
+    pattern.set_value('shifts').run()
+    assert 'First working hour' in labels() and 'Working days' in labels()

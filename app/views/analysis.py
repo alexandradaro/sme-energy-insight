@@ -132,12 +132,28 @@ def with_cost(table, columns):
     return table
 
 
+ROW_PX, HEADER_PX, MAX_ROWS = 35, 38, 20
+
+
+def table_height(rows):
+    """Height that shows up to 20 rows without scrolling inside the table; longer tables scroll."""
+    return HEADER_PX + ROW_PX * max(1, min(int(rows), MAX_ROWS)) + 3
+
+
+MACHINE_COLUMN = {'Machine': st.column_config.TextColumn('Machine', width='medium')}   # fits "Other machines"
+
+
+def dataframe(table, hide_index=True):
+    st.dataframe(table, hide_index=hide_index, width='stretch', height=table_height(len(table)),
+                 column_config=MACHINE_COLUMN)
+
+
 def show_table(table, file_name, key, round_to=2):
     if table is None or len(table) == 0:
         st.caption("Nothing to show.")
         return
     shown = table.round(round_to) if hasattr(table, 'round') else table
-    st.dataframe(shown, hide_index=True, width='stretch')
+    dataframe(shown)
     st.download_button("Download table (CSV)", table.to_csv(index=False), file_name, 'text/csv', key=key)
 
 
@@ -178,7 +194,7 @@ def step1_page():
     coverage['Month'] = coverage['Month'].astype(str)
     pivot = coverage.pivot(index='Machine', columns='Month', values='Coverage (%)').round(0)
     st.caption("Share of possible hours with enough records (at least 75% of the hour), in %.")
-    st.dataframe(pivot, width='stretch')
+    dataframe(pivot.reset_index())
     st.download_button("Download table (CSV)", coverage.to_csv(index=False), file_name(R, 'coverage'), 'text/csv',
                        key='dl_coverage')
 
@@ -261,6 +277,18 @@ def step3_page():
 
 # ---------------------------------------------------------------- step 4
 
+def default_chart_choice(checked):
+    """Machine and week (start date) with the most candidate excess; else the most flagged hours; else the first."""
+    week = checked['hour_local'].dt.tz_localize(None).dt.to_period('W').map(lambda w: str(w.start_time.date()))
+    totals = pd.DataFrame({'asset': checked['asset'], 'week': week, 'excess': checked['candidate_excess_kwh'],
+                           'flagged': checked['flagged'].astype(int)}).groupby(['asset', 'week'], sort=True).sum()
+    for column in ('excess', 'flagged'):
+        if totals[column].max() > 0:
+            return totals[column].idxmax()
+    return totals.index[0]
+
+
+
 def step4_page():
     R, source = header(4)
     if R is None:
@@ -298,11 +326,14 @@ def step4_page():
 
     st.subheader("Actual and expected energy for one machine")
     machines = sorted(checked['asset'].unique(), key=str)
-    machine = st.selectbox("Machine", machines, key='chart_machine')
+    best_machine, best_week = default_chart_choice(checked)
+    machine = st.selectbox("Machine", machines, index=machines.index(best_machine), key='chart_machine')
     part = checked[checked['asset'] == machine].sort_values('hour_local')
     weeks = part['hour_local'].dt.tz_localize(None).dt.to_period('W')
     week_labels = [str(w.start_time.date()) for w in weeks.unique()]
-    week = st.selectbox("Week starting", week_labels, key='chart_week')
+    week_default = best_week if machine == best_machine else default_chart_choice(part)[1]
+    week = st.selectbox("Week starting", week_labels, index=week_labels.index(week_default),
+                        key=f'chart_week_{machine}')
     part = part[weeks.astype(str).str.startswith(week)]
     chart = pd.DataFrame({'Actual (kWh)': part['energy_kwh'].to_numpy(),
                           'Expected (kWh)': part['expected_kwh'].to_numpy(),
@@ -319,6 +350,28 @@ def step4_page():
 
 
 # ---------------------------------------------------------------- step 5
+
+PRIORITY_COLUMNS = ['Priority', 'Machine', 'Candidate excess (kWh)', 'Candidate events', 'Main state of candidate excess',
+                    'Recurring pattern', 'Non-production energy above best level (kWh)',
+                    'Inconsistent production records (kWh)', 'Total used for ranking (kWh)',
+                    'Main state of state-rule excess', 'Suggested first check']
+
+
+def priority_view(priority):
+    """Key columns for the page; a static table so the first checks wrap instead of being cut off."""
+    columns = [c for c in PRIORITY_COLUMNS if c in priority.columns]
+    if 'Inconsistent production records (kWh)' in columns and not (priority['Inconsistent production records (kWh)'] > 0).any():
+        columns.remove('Inconsistent production records (kWh)')
+    view = priority[columns].copy()
+    for column in view.columns:
+        if '(kWh)' in column:
+            view[column] = view[column].map(lambda v: f"{v:,.1f}")
+            if tariff():
+                view[column.replace('(kWh)', '(R)')] = priority[column].map(lambda v: f"{v * tariff():,.0f}")
+    view['Machine'] = view['Machine'].astype(str)
+    return view.set_index('Priority')
+
+
 
 def step5_page():
     R, source = header(5)
@@ -337,8 +390,14 @@ def step5_page():
              "know the machines.")
     priority = s5['priority']
     kwh_columns = [c for c in priority.columns if '(kWh)' in c]
-    columns = ['Priority'] + [c for c in priority.columns if c != 'Priority']
-    show_table(with_cost(priority[columns], kwh_columns), file_name(R, 'priority_list'), 'dl_priority', 1)
+    full = with_cost(priority[['Priority'] + [c for c in priority.columns if c != 'Priority']], kwh_columns)
+    if len(priority):
+        st.table(priority_view(priority))
+    else:
+        st.caption("Nothing to show.")
+    st.caption("All columns are in the download.")
+    st.download_button("Download table (CSV)", full.to_csv(index=False), file_name(R, 'priority_list'), 'text/csv',
+                       key='dl_priority')
 
     st.subheader("Recurring patterns")
     st.caption("Events on the same machine starting at the same local hour on at least 3 different days.")
@@ -348,8 +407,10 @@ def step5_page():
     if 'heatmap' in s5:
         st.subheader("Candidate excess by machine and hour of day (kWh)")
         heatmap = s5['heatmap']
-        heatmap = heatmap.loc[heatmap.sum(axis=1).sort_values(ascending=False).index]
-        st.dataframe(heatmap.round(1), width='stretch')
+        heatmap = heatmap.loc[heatmap.sum(axis=1).sort_values(ascending=False).index].round(1)
+        heatmap.index.name, heatmap.columns.name = 'Machine', None
+        heatmap.columns = [f"{h:02d}:00" for h in heatmap.columns]
+        dataframe(heatmap.reset_index())
 
 
 # ---------------------------------------------------------------- Limits

@@ -42,21 +42,26 @@ source = st.radio("Data", ['Upload a file', *EXAMPLE_FILES], horizontal=False)
 example_defaults = EXAMPLE_FILES.get(source, (None, {}))[1]
 
 # ---------------------------------------------------------------- settings
+st.subheader("Settings")
+# Outside the form so that choosing shifts shows the shift fields at once (form widgets only update on submit)
+pattern = st.radio("Working pattern", ['24/7', 'shifts'], horizontal=True,
+                   index=1 if example_defaults.get('working_pattern') == 'shifts' else 0,
+                   format_func=lambda p: '24 hours, 7 days' if p == '24/7' else 'Shifts on set days',
+                   key=f'working_pattern_{source}')
 with st.form('settings'):
-    st.subheader("Settings")
     zones = sorted(available_timezones())
     default_zone = 'Europe/Rome' if source in EXAMPLE_FILES else 'Africa/Johannesburg'
     left, right = st.columns(2)
     timezone = left.selectbox("Time zone of the timestamps", zones, index=zones.index(default_zone))
     tariff = right.number_input("Tariff (rand per kWh)", min_value=0.0, value=0.0, step=0.1,
                                 help="Used to convert kWh to rand. Leave at 0 to show kWh only.")
-    pattern = st.radio("Working pattern", ['24/7', 'shifts'], horizontal=True,
-                       index=1 if example_defaults.get('working_pattern') == 'shifts' else 0,
-                       format_func=lambda p: '24 hours, 7 days' if p == '24/7' else 'Shifts on set days')
-    a, b, c = st.columns([1, 1, 2])
-    shift_start = a.number_input("First working hour", 0, 23, example_defaults.get('shift_start_hour', 8))
-    shift_end = b.number_input("Hour after the last working hour", 1, 24, example_defaults.get('shift_end_hour', 17))
-    days = c.multiselect("Working days", DAY_NAMES, DAY_NAMES[:5])
+    if pattern == 'shifts':
+        a, b, c = st.columns([1, 1, 2])
+        shift_start = a.number_input("First working hour", 0, 23, example_defaults.get('shift_start_hour', 8))
+        shift_end = b.number_input("Hour after the last working hour", 1, 24, example_defaults.get('shift_end_hour', 17))
+        days = c.multiselect("Working days", DAY_NAMES, DAY_NAMES[:5])
+    else:                      # not used for 24/7 plants; kept at their defaults
+        shift_start, shift_end, days = 8, 17, DAY_NAMES[:5]
     countries = country_options()
     codes = [''] + list(countries)
     default_country = 'IT' if source in EXAMPLE_FILES else 'ZA'
