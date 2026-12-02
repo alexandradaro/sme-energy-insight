@@ -243,9 +243,12 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
   - Loading saved results removes the risk for the examples. They cannot change, and the reproduction test still recomputes everything locally.
   - The choice of data source was lost when the user changed page, because Streamlit clears a widget's value when a page that does not show the widget runs. The choice is therefore stored separately from the widget.
   - Keeping results in the session, with no cross-session cache, keeps the privacy rule (G1) simple and testable.
-- **Measured (author's computer, one processor):** for the example uploads, checking and preparation take about 1 second, steps 1–5 take 1–3 seconds and the forecast about 1 second. Times on the online app are shown in the sidebar after each analysis.
+- **Measured:**
+  - **Author's computer, one processor:** for the example uploads, checking and preparation take about 1 second, steps 1–5 take 1–3 seconds and the forecast about 1 second.
+  - **Online app, Company A example upload** (reported by the author, 2 December 2026): under 10 seconds in an ordinary session; more than 2½ minutes for the first analysis after the app was rebooted; about 25 seconds in a fresh session afterwards.
+  - The online app's waiting message therefore says the analysis usually takes under a minute, that long files take longer, and that the first analysis after the app has been idle or restarted can take a few minutes. The sidebar shows the actual time after each analysis.
 - **Decided by:** the author (saved study results, kept choices: 2 December 2026).
-- **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
+- **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `::test_upload_wait_message`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
 
 **H4. Limits page**
 - **Value:** the Limits page (`content/limits.md`) states what the results cannot show. Every figure it quotes is checked against the saved results of notebook 07 or recomputed from the Company A example file:

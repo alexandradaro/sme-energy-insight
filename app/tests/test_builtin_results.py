@@ -57,3 +57,10 @@ def test_source_and_tariff_kept_in_session_values():
     nxt.run()
     assert not nxt.exception, nxt.exception
     assert nxt.sidebar.radio[0].value == 'A' and nxt.sidebar.number_input[0].value == 2.0
+
+
+def test_upload_wait_message():
+    """The waiting message warns that the first analysis after the app was idle or restarted can take minutes (H3)."""
+    from views.analysis import UPLOAD_WAIT_MESSAGE
+    assert 'usually takes under a minute' in UPLOAD_WAIT_MESSAGE
+    assert 'first analysis after the app has been idle or restarted can take a few minutes' in UPLOAD_WAIT_MESSAGE

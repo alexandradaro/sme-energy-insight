@@ -17,6 +17,9 @@ CONTENT = Path(__file__).resolve().parents[1] / 'content'
 SOURCES = {'A': 'Company A (study example)', 'B': 'Company B (study example)', 'upload': 'Your upload'}
 STEP_TITLES = {1: 'Step 1: Data check', 2: 'Step 2: Idle energy', 3: 'Step 3: State rule',
                4: 'Step 4: Context-aware detection', 5: 'Step 5: Priorities'}
+UPLOAD_WAIT_MESSAGE = ("Running the analysis on your data. On the online app this usually takes under a minute; "
+                       "long files with many machines take longer. The first analysis after the app has been idle or "
+                       "restarted can take a few minutes.")
 HOURS_FLAGGED_NOTE = ("In the study, the settings were chosen to flag no more than 2% of hours in a period with no "
                       "known excess. A higher share in your data may mean real excess, or that the model fits your "
                       "machines less well.")
@@ -45,8 +48,7 @@ def upload_results():
     key = (s['prepared_key'], repr(report.steps))
     if s.get('upload_results_key') != key:
         started = time.time()
-        with st.spinner("Running the analysis on your data. On the online app this usually takes under a minute; "
-                        "long files with many machines take longer."):
+        with st.spinner(UPLOAD_WAIT_MESSAGE):
             res = run_upload_steps(s['upload_grid'], s['upload_frame'], s['upload_summary'], settings, mapping, report.steps)
         s['upload_seconds'] = time.time() - started
         checked = res['checked']
