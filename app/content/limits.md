@@ -13,7 +13,7 @@ What the results can and cannot show. Read this before acting on any flag.
 The settings were chosen in the study to flag no more than 2% of hours in a period with no known excess. In practice the share can be higher:
 
 - **Company B, test period:** with the settings that the app also uses for uploads (q = 0.90, k = 3), the detector flagged **2.81%** of test hours, above the 2% limit.
-- **Company A example file:** run through the upload path with the same settings, the detector flagged **2.58%** of its checked hours (September and October 2022).
+- **Company A example file:** run through the upload path with the same settings, the detector flagged **2.58%** of its checked hours (September and October 2022) on the computer where the study was run, and **2.72%** on the online app (see Section 7).
 
 On your data, a higher share may mean real excess, or that the model fits your machines less well. The app does not tune its settings to each firm.
 
@@ -46,3 +46,4 @@ When a machine is recorded in a production state but records no items or cycle t
 
 - The app has been tested on two companies' data (Atzeni et al. 2023), not with SMEs using it. Its settings come from those two companies.
 - For Companies A and B, the app's results reproduce the study's analysis. Results on other firms' data have no such check.
+- **Uploaded data can give slightly different results on the online app** than on the computer where the study was run. For the Company A example file, the online app flags 2.72% of checked hours (50 events, 283 kWh of candidate excess), against 2.58% (49 events, 274 kWh) on that computer. The software versions are the same. The likely cause is that the model's arithmetic runs on a different type of processor, which changes a few borderline hours. The built-in Company A and B results are computed on the study computer and are the same online.

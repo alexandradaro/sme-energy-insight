@@ -104,9 +104,17 @@ def tariff():
     return float(st.session_state.get('tariff') or 0.0)
 
 
-def kwh_text(kwh):
+def compact_kwh(kwh):
+    """Short enough for a metric box: kWh below 10,000, else MWh."""
+    return f"{kwh:,.0f} kWh" if abs(kwh) < 10_000 else f"{kwh / 1000:,.1f} MWh"
+
+
+def kwh_metric(column, label, kwh):
+    """A metric box with the energy, and the cost in rand on a line under it when a tariff is set."""
+    column.metric(label, compact_kwh(kwh), help=f"{kwh:,.1f} kWh")
     rate = tariff()
-    return f"{kwh:,.0f} kWh" + (f" (R {kwh * rate:,.0f})" if rate else "")
+    if rate:
+        column.caption(f"R {kwh * rate:,.0f} at R {rate:g} per kWh")
 
 
 def with_cost(table, columns):
@@ -211,9 +219,10 @@ def step2_page():
              "the 25th percentile of its own non-production energy in the learning period.")
     summary = s2['summary']
     c = st.columns(3)
-    c[0].metric("Non-production energy", kwh_text(summary['Non-production energy (kWh)']))
-    c[1].metric("Above the best level", kwh_text(summary['Above best level (kWh)']))
-    c[2].metric("Above the best level, share of energy", f"{summary['Above best level, share of checked energy (%)']:.1f}%")
+    kwh_metric(c[0], "Non-production energy", summary['Non-production energy (kWh)'])
+    kwh_metric(c[1], "Above the best level", summary['Above best level (kWh)'])
+    c[2].metric("Share of energy", f"{summary['Above best level, share of checked energy (%)']:.1f}%",
+                help="Energy above the best level, as a share of all energy in the period.")
     st.caption("This is an upper bound on what could be saved: it assumes every non-production hour could run at "
                "the machine's best level.")
     table = s2['table'].rename(columns={'Share of checked hours (%)': 'Share of hours (%)'})
@@ -235,7 +244,7 @@ def step3_page():
              f"{s3['percentile'] * 100:g}th percentile of its learning-period energy in that state.")
     c = st.columns(2)
     c[0].metric("Hours flagged", f"{s3['flagged_pct']:.2f}%")
-    c[1].metric("Energy above the usual level", kwh_text(s3['by_machine']['energy_above_kwh'].sum()))
+    kwh_metric(c[1], "Above the usual level", s3['by_machine']['energy_above_kwh'].sum())
     flagged_note(R)
     by_machine = s3['by_machine'].reset_index().rename(columns={
         'checked_hours': 'Hours', 'flagged_hours': 'Hours flagged', 'energy_above_kwh': 'Energy above usual level (kWh)',
@@ -262,11 +271,12 @@ def step4_page():
     for warning in R['warnings']:
         st.warning(warning)
     candidate = checked['candidate_excess_kwh'].sum()
-    c = st.columns(4)
+    c = st.columns(2)
     c[0].metric("Hours flagged", f"{checked['flagged'].mean() * 100:.2f}%")
     c[1].metric("Flagged events", f"{len(events):,}")
-    c[2].metric("Candidate excess", kwh_text(candidate))
-    c[3].metric("Explained excess", kwh_text(checked['explained_excess_kwh'].sum()))
+    c = st.columns(2)
+    kwh_metric(c[0], "Candidate excess", candidate)
+    kwh_metric(c[1], "Explained excess", checked['explained_excess_kwh'].sum())
     flagged_note(R)
     st.caption("Candidate excess = energy above expected in flagged events that are unexplained or not checkable, "
                "outside machine-months with inconsistent production records. It is not confirmed waste.")
@@ -318,7 +328,7 @@ def step5_page():
         st.info(f"Step 4 did not run on your data, so machines are ranked on {based_on} only: non-production energy "
                 "above the best level, plus state-rule excess in production hours (no kWh counted twice).")
     else:
-        st.metric("Candidate excess", kwh_text(s5['candidate_total_kwh']))
+        kwh_metric(st, "Candidate excess", s5['candidate_total_kwh'])
         if s5.get('recurring_share_pct'):
             st.caption(f"{s5['recurring_share_pct']:.0f}% of the candidate excess falls in recurring patterns.")
     st.write("Where to look first. The suggested first checks are questions to investigate, not diagnoses: your staff "

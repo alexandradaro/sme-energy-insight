@@ -82,6 +82,12 @@ def test_hours_flagged_wording_and_note_for_uploads(upload_a, name):
     assert HOURS_FLAGGED_NOTE in texts(at)
 
 
+def test_metric_values_fit(study_b):
+    for name in PAGES:
+        at = page(name, {'study_B': study_b, 'analysis_source': 'B', 'tariff': 2.5})
+        assert all(len(m.value) <= 10 for m in at.metric), [m.value for m in at.metric]
+
+
 def test_no_false_alarm_wording_in_pages():
     source = (APP / 'views' / 'analysis.py').read_text(encoding='utf-8').lower()
     assert 'false alarm' not in source and 'false-alarm' not in source
@@ -92,7 +98,8 @@ def test_tariff_adds_rand_columns(study_b):
     table = at.dataframe[0].value
     assert 'Above best level (R)' in table.columns
     assert (abs(table['Above best level (R)'] - table['Above best level (kWh)'] * 2.5) < 0.05).all()
-    assert any('R ' in m.value for m in at.metric)
+    assert any(c.value.startswith('R ') for c in at.caption)      # rand on a line under the boxes
+    assert all(len(m.value) <= 10 for m in at.metric)              # box values short enough not to be cut off
 
 
 def test_step_not_run_message():
@@ -145,3 +152,6 @@ def test_limits_figures_match_saved_results(upload_a):
     for figure, meaning in expected.items():
         assert figure in text, f"{meaning}: {figure} not on the Limits page"
     assert expected.keys() >= {'2.81%', '2.58%'}
+    # Reported from the online app by the author (2 December 2026); not computable here (DESIGN_DECISIONS G5)
+    for online in ('2.72%', '50 events', '283 kWh'):
+        assert online in text, online

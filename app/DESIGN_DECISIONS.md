@@ -119,7 +119,7 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
 ## E. Step 4: context-aware detection on uploads
 
 **E1. Upload settings (fixed, no tuning)**
-- **Value:** Company B's settings from notebook 07: main detector q = 0.90, k = 3; expected-energy XGBoost with absolute-error loss, depth 6, 600 trees (learning rate 0.05, subsample 0.8, column sample 0.8, as in notebook 07); state-rule percentile 0.99. The Limits page states that with these settings Company B's detector flagged 2.81% of test hours, above the 2% limit, and that the Company A example file, run through the upload path with these settings, flagged 2.58% of its checked hours (September and October 2022).
+- **Value:** Company B's settings from notebook 07: main detector q = 0.90, k = 3; expected-energy XGBoost with absolute-error loss, depth 6, 600 trees (learning rate 0.05, subsample 0.8, column sample 0.8, as in notebook 07); state-rule percentile 0.99. The Limits page states that with these settings Company B's detector flagged 2.81% of test hours, above the 2% limit, and that the Company A example file, run through the upload path with these settings, flagged 2.58% of its checked hours (September and October 2022) on the author's computer, and 2.72% on the online app (G5).
 - **Reason:** these settings target sustained events (3 hours or more), and the per-machine threshold needs only about 100 out-of-fold residuals (n ≥ 10 / (1 − q)), which a 4-month upload can supply. Company A's q = 0.99 would need about 1,000 per machine.
 - **Decided by:** the author (2 December 2026).
 - **Tests:** `test_upload_step4.py::test_upload_settings_are_company_b_settings`, `::test_flags_only_in_checked_period_with_k_3`, `test_upload_steps.py::test_steps_2_and_3_on_checked_period` (percentile 0.99).
@@ -199,6 +199,23 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
 - **Reason:** small enough to download and upload, and between them the two files show every part of the app.
 - **Tests:** `test_prepare.py::test_hourly_energy_close_to_notebook_04`, `::test_example_products_on_labelled_machines`, `test_upload_page.py::test_upload_page_with_example`.
 
+
+**G5. Results on the online app compared with the author's computer**
+- **What was found:** the Company A example file, uploaded with the default settings, gives different Step 4 results on the two machines:
+
+  | Step 4 | Author's computer | Online app (Streamlit Community Cloud) |
+  |---|---|---|
+  | Hours flagged | 2.58% | 2.72% |
+  | Flagged events | 49 | 50 |
+  | Candidate excess | 274 kWh | 283 kWh |
+  | Explained / unexplained / not checkable | 5 / 13 / 31 | 4 / 15 / 31 |
+
+  The online figures were reported by the author from the live app (2 December 2026).
+- **What it is not:** the processor count. On the author's computer the results are identical with 1, 2, 4 and 15 threads. The library versions are pinned and the same on both.
+- **Likely cause (not confirmed):** the author's computer has an Apple silicon (arm64) processor, and Streamlit Community Cloud runs Linux on x86-64. XGBoost's floating-point arithmetic can differ between processor types, which gives slightly different trees and moves a few borderline hours across their threshold. This could not be confirmed locally, because no Linux container tool is installed.
+- **Scope:** only results trained on the server (uploads) are affected. The built-in Company A and B results are computed on the author's computer (H3) and are identical online: the author checked candidate excess of 429 and 1,684 kWh, and the forecast figures, on the live app.
+- **Where stated:** the Limits page, Sections 2 and 7.
+- **Test:** `test_analysis_pages.py::test_limits_figures_match_saved_results` (checks that the Limits page gives both the computed 2.58% and the reported online figures).
 ---
 
 ## H. Analysis pages
@@ -210,10 +227,10 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
 - **Tests:** `test_analysis_pages.py::test_hours_flagged_wording_and_note_for_uploads`, `::test_no_false_alarm_wording_in_pages`.
 
 **H2. Tariff box**
-- **Value:** an optional tariff in rand per kWh, in the sidebar of every analysis page. It defaults to the tariff entered on the upload page, or 0. When set, every kWh column in a table gets a matching rand column (kWh × tariff), and headline figures show both units. At 0, only kWh is shown.
+- **Value:** an optional tariff in rand per kWh, in the sidebar of every analysis page. It defaults to the tariff entered on the upload page, or 0. When set, every kWh column in a table gets a matching rand column (kWh × tariff), and each headline energy box shows the rand amount on a line under it. Headline boxes show kWh below 10,000 and MWh above, so they are not cut off (on the live app, "1,684 kWh (R …)" was cut off). At 0, only kWh is shown.
 - **Reason:** notebook 08 left the cost conversion to the firm.
 - **Decided by:** plan, agreed by the author.
-- **Test:** `test_analysis_pages.py::test_tariff_adds_rand_columns`.
+- **Tests:** `test_analysis_pages.py::test_tariff_adds_rand_columns`, `::test_metric_values_fit`.
 
 **H3. Data source and computing**
 - **Value:**
@@ -232,7 +249,7 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
 
 **H4. Limits page**
 - **Value:** the Limits page (`content/limits.md`) states what the results cannot show. Every figure it quotes is checked against the saved results of notebook 07 or recomputed from the Company A example file:
-  - Company B flagged 2.81% of test hours, and the Company A example flagged 2.58% of its checked hours, with the upload settings;
+  - Company B flagged 2.81% of test hours, and the Company A example flagged 2.58% of its checked hours with the upload settings (2.72% on the online app, G5);
   - recall with the upload settings: 41.0% of events, 58.6% of 3- and 8-hour events, and 71.5% of injected energy recovered;
   - Company A's own settings: 23.0% of events and 50.0% of energy;
   - 5.6% of Company B's 1-hour events found with k = 3;
