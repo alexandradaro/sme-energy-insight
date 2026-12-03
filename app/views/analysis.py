@@ -107,8 +107,9 @@ def show_upload_time(source):
     """Sidebar line with the time the last analysis of the upload took (drawn after the analysis has run)."""
     s = st.session_state
     if source == 'upload' and s.get('upload_seconds') is not None:
+        threads = s.get('upload_threads', '?')
         st.sidebar.caption(f"Analysis of your data took {s['upload_seconds']:.0f} seconds "
-                           f"({s.get('upload_threads', '?')} processor threads).")
+                           f"({threads} processor thread{'' if threads == 1 else 's'}).")
 
 
 def tariff():

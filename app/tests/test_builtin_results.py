@@ -94,3 +94,16 @@ def test_warmup_runs_once_in_background():
     for t in threads:
         t.join(timeout=60)
     assert warmup.status['done']
+
+
+def test_upload_time_caption_singular_for_one_thread(monkeypatch):
+    """'1 processor thread', '4 processor threads' (author's request, 3 December 2026)."""
+    import streamlit as st
+    from views import analysis
+    shown = []
+    monkeypatch.setattr(st.sidebar, 'caption', lambda text: shown.append(text))
+    for threads in (1, 4):
+        monkeypatch.setattr(st, 'session_state', {'upload_seconds': 7.2, 'upload_threads': threads})
+        analysis.show_upload_time('upload')
+    assert shown == ['Analysis of your data took 7 seconds (1 processor thread).',
+                     'Analysis of your data took 7 seconds (4 processor threads).']

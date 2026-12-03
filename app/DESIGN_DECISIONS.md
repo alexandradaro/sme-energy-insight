@@ -240,7 +240,7 @@ Last updated: 3 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
   - **Processors and warm-up:**
     - XGBoost uses at most 4 threads, and never more than the processors the app may actually use (the affinity mask and both cgroup v1 and v2 CPU quotas).
     - When the app process starts, a background warm-up runs a tiny XGBoost fit and chart build on made-up numbers.
-    - The sidebar shows the time of the last upload analysis and the thread count, after the analysis has run.
+    - The sidebar shows the time of the last upload analysis and the thread count, after the analysis has run. It says "1 processor thread" when there is one and "threads" otherwise (author, 3 December 2026).
 - **Reason:**
   - On Streamlit Community Cloud, step 5 for a study example was still computing after more than 3 minutes (2 December 2026). The most likely cause was XGBoost starting one thread per host processor inside a container limited to one or two. On the author's computer, the same computation takes 3 seconds with one processor.
   - Loading saved results removes the risk for the examples. They cannot change, and the reproduction test still recomputes everything locally.
@@ -265,7 +265,7 @@ Last updated: 3 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
   - **After a reboot by the author (3 December 2026):** first automated session app load 9 s, upload 8 s, Step 5 page 15 s (analysis 7 s), Forecast page 6 s; second session load 7 s, upload 9 s, Step 5 page 16 s (analysis 7 s), Forecast page 6 s.
   - **Result:** the 4½-minute first run was not seen after the redeploy or after the reboot; with the fix, the first analysis takes the same 7 s as later ones. Because the slow run was never reproduced on demand, its cause stays unconfirmed (see the likely cause above).
 - **Decided by:** the author (saved study results, kept choices: 2 December 2026).
-- **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `::test_upload_wait_message`, `::test_cpu_quota_parsing`, `::test_xgboost_threads_capped_at_4`, `::test_warmup_runs_once_in_background`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
+- **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `::test_upload_wait_message`, `::test_cpu_quota_parsing`, `::test_xgboost_threads_capped_at_4`, `::test_warmup_runs_once_in_background`, `::test_upload_time_caption_singular_for_one_thread`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
 
 **H4. Limits page**
 - **Value:** the Limits page (`content/limits.md`) states what the results cannot show. Every figure it quotes is checked against the saved results of notebook 07 or recomputed from the Company A example file:
