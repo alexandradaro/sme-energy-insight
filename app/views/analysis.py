@@ -52,6 +52,8 @@ def upload_results():
         with st.spinner(UPLOAD_WAIT_MESSAGE):
             res = run_upload_steps(s['upload_grid'], s['upload_frame'], s['upload_summary'], settings, mapping, report.steps)
         s['upload_seconds'] = time.time() - started
+        from sme_energy.config import XGB_THREADS
+        s['upload_threads'] = XGB_THREADS
         checked = res['checked']
         summary = s['upload_summary']
         period = (f"Checked period {checked['hour_local'].min():%d %b %Y} to {checked['hour_local'].max():%d %b %Y}"
@@ -98,9 +100,15 @@ def sidebar():
     st.sidebar.number_input("Tariff (rand per kWh)", min_value=0.0, step=0.1, key='_tariff_widget',
                             on_change=_keep, args=('_tariff_widget', 'tariff'),
                             help="Converts kWh to rand. Leave at 0 to show kWh only.")
-    if source == 'upload' and s.get('upload_seconds') is not None:
-        st.sidebar.caption(f"Analysis of your data took {s['upload_seconds']:.0f} seconds.")
     return source
+
+
+def show_upload_time(source):
+    """Sidebar line with the time the last analysis of the upload took (drawn after the analysis has run)."""
+    s = st.session_state
+    if source == 'upload' and s.get('upload_seconds') is not None:
+        st.sidebar.caption(f"Analysis of your data took {s['upload_seconds']:.0f} seconds "
+                           f"({s.get('upload_threads', '?')} processor threads).")
 
 
 def tariff():
@@ -152,6 +160,7 @@ def rand_column(table, kwh_column, rand_column_name):
 def header(step):
     source = sidebar()
     R = results(source)
+    show_upload_time(source)
     st.title(STEP_TITLES[step])
     st.caption(f"{SOURCES[source]} · {R['period']}")
     runs, note = R['steps'].get(step, (False, ''))

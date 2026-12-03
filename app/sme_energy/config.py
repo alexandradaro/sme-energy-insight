@@ -19,29 +19,51 @@ FALSE_ALARM_LIMIT_PCT = 2.0
 CANDIDATE_GROUPS = ['Unexplained', 'Not checkable']
 INCONSISTENT_LABEL = 'Production records inconsistent with machine state'
 
+MAX_XGB_THREADS = 4     # measured: for data of this size, more threads only add overhead (DESIGN_DECISIONS H3)
+
+
+def cgroup_cpu_limit(cpu_max=None, cfs_quota=None, cfs_period=None):
+    """Processors allowed by a Linux CPU quota, from cgroup v2 ('cpu.max': "200000 100000" or "max 100000") or
+    cgroup v1 ('cpu.cfs_quota_us' and 'cpu.cfs_period_us', quota -1 = no limit). None when there is no limit."""
+    import math
+    try:
+        if cpu_max:
+            quota, period = cpu_max.split()[:2]
+            if quota != 'max':
+                return max(1, math.ceil(int(quota) / int(period)))
+        if cfs_quota and cfs_period and int(cfs_quota) > 0:
+            return max(1, math.ceil(int(cfs_quota) / int(cfs_period)))
+    except ValueError:
+        pass
+    return None
+
+
+def _read(path):
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return None
+
+
 def available_cpus():
     """Processors this process may actually use.
 
     os.cpu_count() can report the host's processors inside a container (such as Streamlit Community Cloud) that is
-    limited to one or two; XGBoost with n_jobs=-1 would then start far too many threads. On an ordinary computer this
-    equals os.cpu_count(), so results are the same as with n_jobs=-1.
+    limited to one or two; XGBoost would then start far too many threads. Reads the affinity mask and both kinds of
+    Linux CPU quota. On an ordinary computer this equals os.cpu_count().
     """
-    import math
     import os
     count = os.cpu_count() or 1
     if hasattr(os, 'sched_getaffinity'):
         count = min(count, len(os.sched_getaffinity(0)))
-    try:                                                       # cgroup v2 CPU quota, e.g. "200000 100000"
-        quota, period = open('/sys/fs/cgroup/cpu.max').read().split()[:2]
-        if quota != 'max':
-            count = min(count, max(1, math.ceil(int(quota) / int(period))))
-    except (OSError, ValueError):
-        pass
-    return max(1, count)
+    limit = cgroup_cpu_limit(_read('/sys/fs/cgroup/cpu.max'), _read('/sys/fs/cgroup/cpu/cpu.cfs_quota_us'),
+                             _read('/sys/fs/cgroup/cpu/cpu.cfs_period_us'))
+    return max(1, min(count, limit) if limit else count)
 
 
+XGB_THREADS = min(available_cpus(), MAX_XGB_THREADS)
 XGB_FIXED = dict(tree_method='hist', learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
-                 n_jobs=available_cpus(), random_state=RANDOM_STATE)
+                 n_jobs=XGB_THREADS, random_state=RANDOM_STATE)
 
 STATE_LABELS = {'status_1_share': 'Manual production', 'status_2_share': 'Automatic production', 'status_3_share': 'Alarm',
                 'production_share': 'Production', 'machineon_share': 'MachineOn', 'standby_share': 'Standby',

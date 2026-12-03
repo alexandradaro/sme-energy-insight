@@ -10,6 +10,9 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from views import analysis, guides, home   # noqa: E402
+from sme_energy import warmup   # noqa: E402
+
+warmup.start()            # once per process: XGBoost and chart set-up before the first analysis
 
 st.set_page_config(page_title="SME Energy Insight", layout='wide')
 

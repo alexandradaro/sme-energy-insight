@@ -237,7 +237,10 @@ Last updated: 3 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
   - **Data source:** every analysis page analyses one source, chosen in the sidebar: the Company A or B study example, or the user's upload (offered once an upload has been prepared). The chosen source and the tariff are kept across pages.
   - **Study examples:** their step results are computed once on the author's computer with the reproduction-tested code (`tools/build_builtin_results.py`) and saved in `app/builtin/`. The app loads them instead of retraining.
   - **Uploads:** an upload's results are computed in the session, and recomputed whenever the file, the settings or the state mapping change. The sidebar shows how long the last analysis of the upload took. A step that cannot run on the upload shows the reason from the data-length rules (A4).
-  - **Processors:** XGBoost uses the number of processors the app may actually use (from the container's CPU quota), not every processor the host reports. On an ordinary computer the two are equal, so results are unchanged.
+  - **Processors and warm-up:**
+    - XGBoost uses at most 4 threads, and never more than the processors the app may actually use (the affinity mask and both cgroup v1 and v2 CPU quotas).
+    - When the app process starts, a background warm-up runs a tiny XGBoost fit and chart build on made-up numbers.
+    - The sidebar shows the time of the last upload analysis and the thread count, after the analysis has run.
 - **Reason:**
   - On Streamlit Community Cloud, step 5 for a study example was still computing after more than 3 minutes (2 December 2026). The most likely cause was XGBoost starting one thread per host processor inside a container limited to one or two. On the author's computer, the same computation takes 3 seconds with one processor.
   - Loading saved results removes the risk for the examples. They cannot change, and the reproduction test still recomputes everything locally.
@@ -247,8 +250,16 @@ Last updated: 3 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
   - **Author's computer, one processor:** for the example uploads, checking and preparation take about 1 second, steps 1–5 take 1–3 seconds and the forecast about 1 second.
   - **Online app, Company A example upload** (reported by the author, 2 December 2026): under 10 seconds in an ordinary session; more than 2½ minutes for the first analysis after the app was rebooted; about 25 seconds in a fresh session afterwards.
   - The online app's waiting message therefore says the analysis usually takes under a minute, that long files take longer, and that the first analysis after the app has been idle or restarted can take a few minutes. The sidebar shows the actual time after each analysis.
+  - **Online app, 3 December 2026** (reported by the author): the first upload analysis after a reboot was still running after 4½ minutes, against about 25 seconds for a second run.
+  - **Author's computer, Company A example upload, steps 1 to 5:**
+    - by thread count: 3.4 s with 1, 2 or 4 threads; 5.1 s with 8; 8.2 s with 15, 30 or 60;
+    - results are identical at every thread count (candidate excess 273.84 kWh);
+    - in a fresh process the first and second analyses take the same time, so there is no one-off start-up cost on that computer (imports about 2 s, at app start);
+    - through the app on a fresh server, the first and second browser sessions were the same (analysis 3 s, Step 5 page 11–12 s, Forecast page 4 s).
+  - **Likely cause of the slow first run online (not confirmed):** too many XGBoost threads on a machine whose CPU use is limited, made worse while the server is busy starting up. The earlier processor check read only the cgroup v2 quota. The 4-thread cap and the reading of both quota types limit the threads whatever the server reports.
+  - The online times are measured again after deployment: the first browser session after a redeploy, then a second session.
 - **Decided by:** the author (saved study results, kept choices: 2 December 2026).
-- **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `::test_upload_wait_message`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
+- **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `::test_upload_wait_message`, `::test_cpu_quota_parsing`, `::test_xgboost_threads_capped_at_4`, `::test_warmup_runs_once_in_background`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
 
 **H4. Limits page**
 - **Value:** the Limits page (`content/limits.md`) states what the results cannot show. Every figure it quotes is checked against the saved results of notebook 07 or recomputed from the Company A example file:

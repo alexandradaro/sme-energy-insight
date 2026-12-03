@@ -64,3 +64,33 @@ def test_upload_wait_message():
     from views.analysis import UPLOAD_WAIT_MESSAGE
     assert 'usually takes under a minute' in UPLOAD_WAIT_MESSAGE
     assert 'first analysis after the app has been idle or restarted can take a few minutes' in UPLOAD_WAIT_MESSAGE
+
+
+# ---------------------------------------------------------------- processor threads and warm-up (3 December 2026)
+
+def test_cpu_quota_parsing():
+    from sme_energy.config import cgroup_cpu_limit
+    assert cgroup_cpu_limit('200000 100000') == 2          # cgroup v2: 2 processors
+    assert cgroup_cpu_limit('50000 100000') == 1           # half a processor still gets one thread
+    assert cgroup_cpu_limit('max 100000') is None          # no limit
+    assert cgroup_cpu_limit(None, '150000', '100000') == 2  # cgroup v1
+    assert cgroup_cpu_limit(None, '-1', '100000') is None
+    assert cgroup_cpu_limit(None, None, None) is None
+
+
+def test_xgboost_threads_capped_at_4():
+    from sme_energy.config import MAX_XGB_THREADS, XGB_FIXED, available_cpus
+    assert MAX_XGB_THREADS == 4
+    assert XGB_FIXED['n_jobs'] == min(available_cpus(), 4) >= 1
+
+
+def test_warmup_runs_once_in_background():
+    from sme_energy import warmup
+    warmup.start()
+    warmup.start()                                           # second call does nothing
+    import threading
+    threads = [t for t in threading.enumerate() if t.name == 'sme-warmup']
+    assert len(threads) <= 1
+    for t in threads:
+        t.join(timeout=60)
+    assert warmup.status['done']
