@@ -262,7 +262,8 @@ Last updated: 3 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
     - first browser session after the redeploy: app load 13 s, upload check and preparation 10 s, Step 5 page 16 s (analysis 7 s), Forecast page 6 s;
     - second session: app load 8 s, upload 8 s, Step 5 page 15 s (analysis 7 s), Forecast page 6 s;
     - the previous version, measured in three sessions just before the redeploy, also took 7–8 s for the analysis, so the fix did not change an ordinary run.
-  - **Not reproduced:** the 4½-minute first run was not seen in the first session after the redeploy. A redeploy may not start the app as cold as the author's reboot, so whether the fix removes the slow first run after a reboot is still open until it is measured after a reboot.
+  - **After a reboot by the author (3 December 2026):** first automated session app load 9 s, upload 8 s, Step 5 page 15 s (analysis 7 s), Forecast page 6 s; second session load 7 s, upload 9 s, Step 5 page 16 s (analysis 7 s), Forecast page 6 s.
+  - **Result:** the 4½-minute first run was not seen after the redeploy or after the reboot; with the fix, the first analysis takes the same 7 s as later ones. Because the slow run was never reproduced on demand, its cause stays unconfirmed (see the likely cause above).
 - **Decided by:** the author (saved study results, kept choices: 2 December 2026).
 - **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `::test_upload_wait_message`, `::test_cpu_quota_parsing`, `::test_xgboost_threads_capped_at_4`, `::test_warmup_runs_once_in_background`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
 
