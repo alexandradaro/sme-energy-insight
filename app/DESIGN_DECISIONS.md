@@ -257,7 +257,12 @@ Last updated: 3 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
     - in a fresh process the first and second analyses take the same time, so there is no one-off start-up cost on that computer (imports about 2 s, at app start);
     - through the app on a fresh server, the first and second browser sessions were the same (analysis 3 s, Step 5 page 11–12 s, Forecast page 4 s).
   - **Likely cause of the slow first run online (not confirmed):** too many XGBoost threads on a machine whose CPU use is limited, made worse while the server is busy starting up. The earlier processor check read only the cgroup v2 quota. The 4-thread cap and the reading of both quota types limit the threads whatever the server reports.
-  - The online times are measured again after deployment: the first browser session after a redeploy, then a second session.
+  - **Online app after the fix, Company A example upload (measured 3 December 2026, automated browser):**
+    - the online server allows the app **1 processor thread**, shown in the sidebar;
+    - first browser session after the redeploy: app load 13 s, upload check and preparation 10 s, Step 5 page 16 s (analysis 7 s), Forecast page 6 s;
+    - second session: app load 8 s, upload 8 s, Step 5 page 15 s (analysis 7 s), Forecast page 6 s;
+    - the previous version, measured in three sessions just before the redeploy, also took 7–8 s for the analysis, so the fix did not change an ordinary run.
+  - **Not reproduced:** the 4½-minute first run was not seen in the first session after the redeploy. A redeploy may not start the app as cold as the author's reboot, so whether the fix removes the slow first run after a reboot is still open until it is measured after a reboot.
 - **Decided by:** the author (saved study results, kept choices: 2 December 2026).
 - **Tests:** `test_builtin_results.py::test_saved_results_equal_fresh_computation`, `::test_saved_totals_are_the_studys`, `::test_source_and_tariff_kept_in_session_values`, `::test_upload_wait_message`, `::test_cpu_quota_parsing`, `::test_xgboost_threads_capped_at_4`, `::test_warmup_runs_once_in_background`, `test_analysis_pages.py::test_pages_on_study_example`, `::test_pages_on_upload`, `::test_step_not_run_message`, `test_reproduction.py` (all 24 checks, unchanged with the new processor count).
 
