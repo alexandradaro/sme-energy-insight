@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from sme_energy.builtin import load_study_results
+from views import display
 from sme_energy.upload_steps import run_upload_steps
 
 CONTENT = Path(__file__).resolve().parents[1] / 'content'
@@ -132,29 +133,20 @@ def with_cost(table, columns):
     return table
 
 
-ROW_PX, HEADER_PX, MAX_ROWS = 35, 38, 20
+def natural_key(value):
+    """Sort machine names numerically where they are numbers ('Machine 2' before 'Machine 10'), text otherwise."""
+    import re
+    parts = re.split(r'(\d+)', str(value))
+    return [int(p) if p.isdigit() else p.lower() for p in parts]
 
 
-def table_height(rows):
-    """Height that shows up to 20 rows without scrolling inside the table; longer tables scroll."""
-    return HEADER_PX + ROW_PX * max(1, min(int(rows), MAX_ROWS)) + 3
-
-
-MACHINE_COLUMN = {'Machine': st.column_config.TextColumn('Machine', width='medium')}   # fits "Other machines"
-
-
-def dataframe(table, hide_index=True):
-    st.dataframe(table, hide_index=hide_index, width='stretch', height=table_height(len(table)),
-                 column_config=MACHINE_COLUMN)
-
-
-def show_table(table, file_name, key, round_to=2):
-    if table is None or len(table) == 0:
-        st.caption("Nothing to show.")
-        return
-    shown = table.round(round_to) if hasattr(table, 'round') else table
-    dataframe(shown)
-    st.download_button("Download table (CSV)", table.to_csv(index=False), file_name, 'text/csv', key=key)
+def rand_column(table, kwh_column, rand_column_name):
+    """Adds one rand column after a kWh column when a tariff is set (tables on the page; downloads have all)."""
+    rate = tariff()
+    if rate and kwh_column in table:
+        table = table.copy()
+        table.insert(list(table.columns).index(kwh_column) + 1, rand_column_name, table[kwh_column] * rate)
+    return table
 
 
 def header(step):
@@ -192,25 +184,40 @@ def step1_page():
     st.subheader("Coverage")
     coverage = s1['coverage'].reset_index()
     coverage['Month'] = coverage['Month'].astype(str)
-    pivot = coverage.pivot(index='Machine', columns='Month', values='Coverage (%)').round(0)
-    st.caption("Share of possible hours with enough records (at least 75% of the hour), in %.")
-    dataframe(pivot.reset_index())
-    st.download_button("Download table (CSV)", coverage.to_csv(index=False), file_name(R, 'coverage'), 'text/csv',
-                       key='dl_coverage')
+    grid = coverage.assign(Machine=coverage['Machine'].astype(str),
+                           Month=pd.PeriodIndex(coverage['Month'], freq='M').strftime('%b %Y'))
+    grid = grid[grid['Possible hours'] > 0]
+    rows = sorted(grid['Machine'].unique(), key=natural_key)
+    months = list(dict.fromkeys(grid.sort_values('Month', key=lambda m: pd.to_datetime(m, format='%b %Y'))['Month']))
+    display.heatmap(grid, 'Machine', 'Month', 'Coverage (%)', rows, months, 'Coverage (%)', scheme='blues',
+                    domain=[0, 100])
+    st.caption("Share of possible hours with enough records (at least 75% of the hour). Darker is more complete; "
+               "a blank cell means the machine has no possible hours in that month. Hover over a cell for the "
+               "value; the download has every value.")
+    display.download(coverage, file_name(R, 'coverage'), 'dl_coverage')
 
     if R['is_upload']:
         st.subheader("Readings removed as impossible")
-        excluded = s1['excluded'].copy()
+        excluded = s1['excluded']
         if len(excluded):
-            excluded['timestamp'] = excluded['timestamp'].astype(str)
-        show_table(excluded, file_name(R, 'removed_readings'), 'dl_removed')
+            shown = pd.DataFrame({'Machine': excluded['machine'], 'Time': excluded['timestamp'].dt.strftime('%d %b %Y %H:%M'),
+                                  'Reading (kW)': excluded['power_kw'], 'Limit (kW)': excluded['limit_kw'],
+                                  'Rule': excluded['rule']})
+            display.show(shown, {'Reading (kW)': 1, 'Limit (kW)': 1})
+            display.download(excluded.assign(timestamp=excluded['timestamp'].astype(str)), file_name(R, 'removed_readings'),
+                             'dl_removed')
+        else:
+            st.caption("None.")
 
     st.subheader("Suspect values (kept)")
     st.caption("Hours with at least one reading above 3 times the machine's 99.99th percentile in the learning period.")
     suspect = s1['suspect'].reset_index()
     if len(suspect):
         suspect['Month'] = suspect['Month'].astype(str)
-    show_table(suspect, file_name(R, 'suspect_values'), 'dl_suspect')
+        display.show(suspect.rename(columns={'Hours with suspect values': 'Hours'}), {'Hours': 0})
+        display.download(suspect, file_name(R, 'suspect_values'), 'dl_suspect')
+    else:
+        st.caption("None.")
 
     st.subheader("Production records consistent with machine state?")
     table = s1['records_check']
@@ -220,10 +227,15 @@ def step1_page():
     bad = table[table['inconsistent']].reset_index()
     if len(bad) == 0:
         st.success("No machine-month with production records inconsistent with machine state.")
-    else:
-        st.warning(INCONSISTENT_EXPLANATION)
-        bad['Month'] = bad['Month'].astype(str)
-        show_table(bad, file_name(R, 'inconsistent_records'), 'dl_inconsistent')
+        return
+    st.warning(INCONSISTENT_EXPLANATION)
+    bad['Month'] = bad['Month'].astype(str)
+    columns = {'Machine': 'Machine', 'State': 'State', 'Month': 'Month', 'state_hours': 'Hours in state',
+               'hours_with_items': 'Hours with items', 'hours_with_records': 'Hours with items or cycle time',
+               'mean_energy_kwh': 'Mean energy (kWh)'}
+    shown = bad[[c for c in columns if c in bad]].rename(columns=columns)
+    display.show(shown, {c: 0 for c in shown.columns if c.startswith('Hours')} | {'Mean energy (kWh)': 2})
+    display.download(bad, file_name(R, 'inconsistent_records'), 'dl_inconsistent')
 
 
 # ---------------------------------------------------------------- step 2
@@ -243,12 +255,27 @@ def step2_page():
                 help="Energy above the best level, as a share of all energy in the period.")
     st.caption("This is an upper bound on what could be saved: it assumes every non-production hour could run at "
                "the machine's best level.")
-    table = s2['table'].rename(columns={'Share of checked hours (%)': 'Share of hours (%)'})
-    table = with_cost(table, ['Non-production energy (kWh)', 'Above best level (kWh)', 'Above best level per week (kWh)'])
-    show_table(table, file_name(R, 'idle_energy'), 'dl_idle')
-    if len(s2['table']):
-        st.bar_chart(s2['table'].set_index('Machine')[['Mean non-production power (kW)', 'Best demonstrated level (kW)']],
-                     stack=False, y_label='kW')
+    table = s2['table']
+    if len(table) == 0:
+        st.caption("Nothing to show.")
+        return
+    shown = pd.DataFrame({
+        'Machine': table['Machine'].astype(str), 'Idle hours': table['Non-production hours'],
+        'Idle energy (kWh)': table['Non-production energy (kWh)'],
+        'Share of machine energy (%)': table['Share of machine energy (%)'],
+        'Mean idle power (kW)': table['Mean non-production power (kW)'],
+        'Best level (kW)': table['Best demonstrated level (kW)'],
+        'Above best level (kWh)': table['Above best level (kWh)']})
+    shown = rand_column(shown, 'Above best level (kWh)', 'Above best level (R)')
+    display.show(shown, {'Idle hours': 0, 'Idle energy (kWh)': 1, 'Share of machine energy (%)': 1,
+                         'Mean idle power (kW)': 2, 'Best level (kW)': 2, 'Above best level (kWh)': 1,
+                         'Above best level (R)': 0})
+    display.download(with_cost(table, ['Non-production energy (kWh)', 'Above best level (kWh)',
+                                       'Above best level per week (kWh)']), file_name(R, 'idle_energy'), 'dl_idle')
+    st.caption("Machines in order of energy above the best level, from the top.")
+    display.grouped_bars(shown, 'Machine', {'Mean idle power (kW)': ('Mean idle power', display.COLORS['orange']),
+                                            'Best level (kW)': ('Best level', display.COLORS['blue'])},
+                         order=list(shown['Machine']), x_title='kW')
 
 
 # ---------------------------------------------------------------- step 3
@@ -264,29 +291,37 @@ def step3_page():
     c[0].metric("Hours flagged", f"{s3['flagged_pct']:.2f}%")
     kwh_metric(c[1], "Above the usual level", s3['by_machine']['energy_above_kwh'].sum())
     flagged_note(R)
-    by_machine = s3['by_machine'].reset_index().rename(columns={
-        'checked_hours': 'Hours', 'flagged_hours': 'Hours flagged', 'energy_above_kwh': 'Energy above usual level (kWh)',
-        'flagged_hours_pct': 'Hours flagged (%)'})
-    show_table(with_cost(by_machine, ['Energy above usual level (kWh)']), file_name(R, 'state_rule_by_machine'), 'dl_rule_m')
+    by_machine = s3['by_machine'].reset_index()
+    shown = pd.DataFrame({'Machine': by_machine['Machine'].astype(str), 'Hours': by_machine['checked_hours'],
+                          'Flagged hours': by_machine['flagged_hours'], 'Flagged (%)': by_machine['flagged_hours_pct'],
+                          'Above usual level (kWh)': by_machine['energy_above_kwh']})
+    shown = rand_column(shown, 'Above usual level (kWh)', 'Above usual level (R)')
+    display.show(shown, {'Hours': 0, 'Flagged hours': 0, 'Flagged (%)': 2, 'Above usual level (kWh)': 1,
+                         'Above usual level (R)': 0})
+    display.download(with_cost(by_machine, ['energy_above_kwh']), file_name(R, 'state_rule_by_machine'), 'dl_rule_m')
     st.subheader("By state")
-    by_state = s3['by_state'].reset_index().rename(columns={
-        'state': 'State', 'checked_hours': 'Hours', 'flagged_hours': 'Hours flagged',
-        'energy_above_kwh': 'Energy above usual level (kWh)'})
-    show_table(with_cost(by_state, ['Energy above usual level (kWh)']), file_name(R, 'state_rule_by_state'), 'dl_rule_s')
+    by_state = s3['by_state'].reset_index()
+    shown = pd.DataFrame({'State': by_state['state'], 'Hours': by_state['checked_hours'],
+                          'Flagged hours': by_state['flagged_hours'], 'Above usual level (kWh)': by_state['energy_above_kwh']})
+    display.show(shown, {'Hours': 0, 'Flagged hours': 0, 'Above usual level (kWh)': 1})
+    display.download(by_state, file_name(R, 'state_rule_by_state'), 'dl_rule_s')
 
 
 # ---------------------------------------------------------------- step 4
 
+def week_of(times):
+    return pd.Series(pd.to_datetime(times)).dt.tz_localize(None).dt.to_period('W').map(lambda w: str(w.start_time.date())).to_numpy()
+
+
 def default_chart_choice(checked):
     """Machine and week (start date) with the most candidate excess; else the most flagged hours; else the first."""
-    week = checked['hour_local'].dt.tz_localize(None).dt.to_period('W').map(lambda w: str(w.start_time.date()))
-    totals = pd.DataFrame({'asset': checked['asset'], 'week': week, 'excess': checked['candidate_excess_kwh'],
-                           'flagged': checked['flagged'].astype(int)}).groupby(['asset', 'week'], sort=True).sum()
+    totals = pd.DataFrame({'asset': checked['asset'].to_numpy(), 'week': week_of(checked['hour_local']),
+                           'excess': checked['candidate_excess_kwh'].to_numpy(),
+                           'flagged': checked['flagged'].astype(int).to_numpy()}).groupby(['asset', 'week'], sort=True).sum()
     for column in ('excess', 'flagged'):
         if totals[column].max() > 0:
             return totals[column].idxmax()
     return totals.index[0]
-
 
 
 def step4_page():
@@ -313,64 +348,88 @@ def step4_page():
 
     if 'step5' in R and 'coverage' in R['step5']:
         st.subheader("Could the flags be explained?")
-        show_table(R['step5']['coverage'], file_name(R, 'explanation_coverage'), 'dl_cov', 1)
+        coverage = R['step5']['coverage'].rename(columns={'Share of flagged excess (%)': 'Share of excess (%)'})
+        display.show(coverage, {'Events': 0, 'Excess (kWh)': 1, 'Share of excess (%)': 1})
+        display.download(R['step5']['coverage'], file_name(R, 'explanation_coverage'), 'dl_cov')
 
     st.subheader("Flagged events")
     groups = sorted(events['Group'].unique()) if len(events) else []
     chosen = st.multiselect("Show", groups, default=groups, key='event_groups')
-    shown = events[events['Group'].isin(chosen)].drop(columns=['event_id'], errors='ignore').copy() if len(events) else events
-    for column in ('Start (local)', 'End (local)'):
-        if column in shown:
-            shown[column] = shown[column].dt.strftime('%Y-%m-%d %H:%M')
-    show_table(with_cost(shown, ['Excess (kWh)']), file_name(R, 'flagged_events'), 'dl_events')
+    shown = events[events['Group'].isin(chosen)] if len(events) else events
+    if len(shown):
+        view = pd.DataFrame({'Machine': shown['Machine'].astype(str),
+                             'Start': shown['Start (local)'].dt.strftime('%d %b %H:%M'), 'Hours': shown['Hours'],
+                             'Expected (kWh)': shown['Expected (kWh)'], 'Excess (kWh)': shown['Excess (kWh)'],
+                             'State': shown['Dominant state'],
+                             'Explanation': shown['Group'] + ': ' + shown['Reason'].str[0].str.lower() + shown['Reason'].str[1:]})
+        display.show(view, {'Hours': 0, 'Expected (kWh)': 2, 'Excess (kWh)': 2})
+        st.caption("Actual energy = expected + excess; it is in the download, with every other column.")
+        download = shown.drop(columns=['event_id'], errors='ignore').copy()
+        for column in ('Start (local)', 'End (local)'):
+            download[column] = download[column].dt.strftime('%Y-%m-%d %H:%M')
+        display.download(with_cost(download, ['Excess (kWh)']), file_name(R, 'flagged_events'), 'dl_events')
+    else:
+        st.caption("Nothing to show.")
 
     st.subheader("Actual and expected energy for one machine")
-    machines = sorted(checked['asset'].unique(), key=str)
+    machines = sorted(checked['asset'].unique(), key=natural_key)
     best_machine, best_week = default_chart_choice(checked)
     machine = st.selectbox("Machine", machines, index=machines.index(best_machine), key='chart_machine')
     part = checked[checked['asset'] == machine].sort_values('hour_local')
-    weeks = part['hour_local'].dt.tz_localize(None).dt.to_period('W')
-    week_labels = [str(w.start_time.date()) for w in weeks.unique()]
+    weeks = week_of(part['hour_local'])
+    week_labels = list(dict.fromkeys(weeks))
     week_default = best_week if machine == best_machine else default_chart_choice(part)[1]
-    week = st.selectbox("Week starting", week_labels, index=week_labels.index(week_default),
-                        key=f'chart_week_{machine}')
-    part = part[weeks.astype(str).str.startswith(week)]
-    chart = pd.DataFrame({'Actual (kWh)': part['energy_kwh'].to_numpy(),
-                          'Expected (kWh)': part['expected_kwh'].to_numpy(),
-                          'Expected + threshold (kWh)': (part['expected_kwh'] + part['threshold_kwh']).to_numpy()},
-                         index=part['hour_local'].dt.tz_localize(None))
-    st.line_chart(chart, y_label='kWh')
-    st.caption(f"{int(part['flagged'].sum())} flagged hours on this machine in this week.")
+    week = st.selectbox("Week starting", week_labels, index=week_labels.index(week_default), key=f'chart_week_{machine}')
+    part = part[weeks == week]
+    frame = pd.DataFrame({'time': part['hour_local'].dt.tz_localize(None).to_numpy(),
+                          'Actual': part['energy_kwh'].to_numpy(), 'Expected': part['expected_kwh'].to_numpy(),
+                          'Expected + threshold': (part['expected_kwh'] + part['threshold_kwh']).to_numpy()})
+    flagged = part[part['flagged']]
+    points = pd.DataFrame({'time': flagged['hour_local'].dt.tz_localize(None).to_numpy(),
+                           'value': flagged['energy_kwh'].to_numpy()})
+    display.hourly_lines(frame, [('Actual', display.COLORS['blue'], False), ('Expected', display.COLORS['orange'], False),
+                                 ('Expected + threshold', display.COLORS['grey'], True)], points=points)
+    st.caption(f"{len(flagged)} flagged hours on this machine in this week (red points). Lines break where hours "
+               "are missing, such as nights, weekends and gaps in the records.")
 
     st.subheader("Thresholds")
     thresholds = s4['thresholds'].reset_index()
-    show_table(thresholds, file_name(R, 'thresholds'), 'dl_thr', 3)
+    thresholds = thresholds.iloc[sorted(range(len(thresholds)), key=lambda i: natural_key(thresholds['Machine'].iloc[i]))]
+    shown = pd.DataFrame({'Machine': thresholds['Machine'].astype(str), 'Threshold (kWh)': thresholds['Threshold (kWh)'],
+                          'Out-of-fold residuals': thresholds['Out-of-fold residuals'],
+                          'Pooled threshold': np.where(thresholds['Pooled threshold used'], 'Yes', '–')})
+    display.show(shown, {'Threshold (kWh)': 3, 'Out-of-fold residuals': 0})
+    display.download(thresholds, file_name(R, 'thresholds'), 'dl_thr')
     if thresholds['Pooled threshold used'].any():
         st.caption("Machines with fewer than 100 out-of-fold residuals use the pooled threshold.")
 
 
 # ---------------------------------------------------------------- step 5
 
-PRIORITY_COLUMNS = ['Priority', 'Machine', 'Candidate excess (kWh)', 'Candidate events', 'Main state of candidate excess',
-                    'Recurring pattern', 'Non-production energy above best level (kWh)',
-                    'Inconsistent production records (kWh)', 'Total used for ranking (kWh)',
-                    'Main state of state-rule excess', 'Suggested first check']
+PRIORITY_COLUMNS = {   # source column -> short header (author's wording, 3 December 2026)
+    'Priority': '#', 'Machine': 'Machine', 'Candidate excess (kWh)': 'Candidate excess (kWh)',
+    'Candidate events': 'Events', 'Main state of candidate excess': 'Main state', 'Recurring pattern': 'Recurring pattern',
+    'Non-production energy above best level (kWh)': 'Idle above best level (kWh)',
+    'Inconsistent production records (kWh)': 'Inconsistent records (kWh)',
+    # step 5 when step 4 did not run (uploads)
+    'State-rule excess in production hours (kWh)': 'State-rule excess in production (kWh)',
+    'Total used for ranking (kWh)': 'Ranking total (kWh)', 'Main state of state-rule excess': 'Main state',
+}
+PRIORITY_DECIMALS = {'Candidate excess (kWh)': 1, 'Events': 0, 'Idle above best level (kWh)': 1,
+                     'Inconsistent records (kWh)': 1, 'State-rule excess in production (kWh)': 1,
+                     'Ranking total (kWh)': 1, 'Candidate excess (R)': 0, 'Ranking total (R)': 0, '#': 0}
 
 
 def priority_view(priority):
-    """Key columns for the page; a static table so the first checks wrap instead of being cut off."""
+    """Key columns with short headers; the suggested first check goes on its own line under each machine."""
     columns = [c for c in PRIORITY_COLUMNS if c in priority.columns]
     if 'Inconsistent production records (kWh)' in columns and not (priority['Inconsistent production records (kWh)'] > 0).any():
         columns.remove('Inconsistent production records (kWh)')
-    view = priority[columns].copy()
-    for column in view.columns:
-        if '(kWh)' in column:
-            view[column] = view[column].map(lambda v: f"{v:,.1f}")
-            if tariff():
-                view[column.replace('(kWh)', '(R)')] = priority[column].map(lambda v: f"{v * tariff():,.0f}")
+    view = priority[columns].rename(columns=PRIORITY_COLUMNS)
     view['Machine'] = view['Machine'].astype(str)
-    return view.set_index('Priority')
-
+    for kwh in ('Candidate excess (kWh)', 'Ranking total (kWh)'):
+        view = rand_column(view, kwh, kwh.replace('(kWh)', '(R)'))
+    return view
 
 
 def step5_page():
@@ -389,28 +448,42 @@ def step5_page():
     st.write("Where to look first. The suggested first checks are questions to investigate, not diagnoses: your staff "
              "know the machines.")
     priority = s5['priority']
-    kwh_columns = [c for c in priority.columns if '(kWh)' in c]
-    full = with_cost(priority[['Priority'] + [c for c in priority.columns if c != 'Priority']], kwh_columns)
     if len(priority):
-        st.table(priority_view(priority))
+        view = priority_view(priority)
+        display.show(view, {c: d for c, d in PRIORITY_DECIMALS.items() if c in view.columns},
+                     note=priority['Suggested first check'], note_label='Suggested first check:')
+        kwh_columns = [c for c in priority.columns if '(kWh)' in c]
+        full = with_cost(priority[['Priority'] + [c for c in priority.columns if c != 'Priority']], kwh_columns)
+        st.caption("All columns are in the download.")
+        display.download(full, file_name(R, 'priority_list'), 'dl_priority')
     else:
         st.caption("Nothing to show.")
-    st.caption("All columns are in the download.")
-    st.download_button("Download table (CSV)", full.to_csv(index=False), file_name(R, 'priority_list'), 'text/csv',
-                       key='dl_priority')
 
     st.subheader("Recurring patterns")
     st.caption("Events on the same machine starting at the same local hour on at least 3 different days.")
-    show_table(with_cost(s5['recurring'], ['Candidate excess (kWh)']) if len(s5['recurring']) else s5['recurring'],
-               file_name(R, 'recurring_patterns'), 'dl_recurring', 1)
+    recurring = s5['recurring']
+    if len(recurring):
+        shown = pd.DataFrame({'Machine': recurring['Machine'].astype(str), 'Start': recurring['Local start hour'],
+                              'Days': recurring['Days'], 'Candidate excess (kWh)': recurring['Candidate excess (kWh)'],
+                              'Typical hours': recurring['Typical duration (hours)'], 'Main state': recurring['Main state'],
+                              'Weekdays': recurring['Weekdays'].str.replace(', ', ' ')})
+        display.show(shown, {'Days': 0, 'Candidate excess (kWh)': 1, 'Typical hours': 1})
+        display.download(with_cost(recurring, ['Candidate excess (kWh)']), file_name(R, 'recurring_patterns'), 'dl_recurring')
+    else:
+        st.caption("Nothing to show.")
 
     if 'heatmap' in s5:
-        st.subheader("Candidate excess by machine and hour of day (kWh)")
-        heatmap = s5['heatmap']
-        heatmap = heatmap.loc[heatmap.sum(axis=1).sort_values(ascending=False).index].round(1)
-        heatmap.index.name, heatmap.columns.name = 'Machine', None
-        heatmap.columns = [f"{h:02d}:00" for h in heatmap.columns]
-        dataframe(heatmap.reset_index())
+        st.subheader("Candidate excess by machine and hour of day")
+        grid = s5['heatmap']
+        order = [str(m) for m in grid.sum(axis=1).sort_values(ascending=False).index]
+        long = grid.stack().rename('kWh').reset_index()
+        long.columns = ['Machine', 'Hour', 'kWh']
+        long['Machine'] = long['Machine'].astype(str)
+        long['Hour'] = long['Hour'].map(lambda h: f"{int(h):02d}:00")
+        display.heatmap(long, 'Machine', 'Hour', 'kWh', order, sorted(long['Hour'].unique()), 'kWh')
+        st.caption("Darker cells hold more candidate excess. Machines in order of total candidate excess.")
+        display.download(grid.reset_index().rename(columns={'machine_label': 'Machine'}), file_name(R, 'excess_by_hour'),
+                         'dl_heatmap')
 
 
 # ---------------------------------------------------------------- Limits
@@ -481,21 +554,31 @@ def forecast_page():
     c[1].metric("Persistence error (MAE)", f"{persistence_mae:.3g} kWh")
     c[2].metric("Change against persistence", f"{(model_mae / persistence_mae - 1) * 100:+.1f}%")
     st.caption("MAE: mean absolute error per machine-hour. RMSE weighs large errors more heavily.")
-    show_table(table, f"{'upload' if source == 'upload' else 'company_' + source}_forecast_accuracy.csv", 'dl_fc_metrics', 3)
+    shown = table.rename(columns={'MAE change vs persistence (%)': 'Change vs persistence (%)'})
+    display.show(shown, {'MAE (kWh)': 3, 'RMSE (kWh)': 3, 'Change vs persistence (%)': 1})
+    display.download(table, f"{'upload' if source == 'upload' else 'company_' + source}_forecast_accuracy.csv", 'dl_fc_metrics')
 
     st.subheader("Forecast and actual energy for one machine")
-    machines = sorted(predictions['asset'].unique(), key=str)
-    machine = st.selectbox("Machine", machines, key='forecast_machine')
+    energy = predictions.groupby('asset')['energy_kwh'].sum()
+    machines = sorted(energy.index, key=natural_key)
+    machine = st.selectbox("Machine", machines, index=machines.index(energy.idxmax()), key='forecast_machine')
     series = machine_series(predictions, machine)
-    weeks = series['hour_local'].dt.tz_localize(None).dt.to_period('W')
-    week_labels = [str(w.start_time.date()) for w in weeks.unique()]
-    week = st.selectbox("Week starting", week_labels, key='forecast_week')
-    part = series[weeks.astype(str).str.startswith(week)]
-    st.line_chart(part.set_index(part['hour_local'].dt.tz_localize(None))[['Actual', 'XGBoost forecast', 'Persistence']],
-                  y_label='kWh')
+    weeks = week_of(series['hour_local'])
+    week_labels = list(dict.fromkeys(weeks))
+    weekly = pd.Series(series['Actual'].to_numpy(), index=weeks).groupby(level=0).sum()
+    week = st.selectbox("Week starting", week_labels, index=week_labels.index(weekly.idxmax()),
+                        key=f'forecast_week_{machine}')
+    part = series[weeks == week]
+    frame = pd.DataFrame({'time': part['hour_local'].dt.tz_localize(None).to_numpy(), 'Actual': part['Actual'].to_numpy(),
+                          'XGBoost forecast': part['XGBoost forecast'].to_numpy(),
+                          'Persistence': part['Persistence'].to_numpy()})
+    display.hourly_lines(frame, [('Actual', display.COLORS['blue'], False),
+                                 ('XGBoost forecast', display.COLORS['orange'], False),
+                                 ('Persistence', display.COLORS['grey'], True)])
     machine_table = metrics(predictions[predictions['asset'] == machine]).reset_index()
     st.caption(f"Machine {machine}, whole period: forecast MAE {machine_table.iloc[0]['MAE (kWh)']:.3g} kWh, "
-               f"persistence MAE {machine_table.iloc[1]['MAE (kWh)']:.3g} kWh.")
+               f"persistence MAE {machine_table.iloc[1]['MAE (kWh)']:.3g} kWh. The chart opens on the machine with the "
+               "most energy, in its week with the most energy. Lines break where hours are missing.")
     download = predictions.assign(hour_local=predictions['hour_local'].astype(str)).drop(columns=['hour_utc'], errors='ignore')
     st.download_button("Download predictions (CSV)", download.to_csv(index=False),
                        f"{'upload' if source == 'upload' else 'company_' + source}_forecast.csv", 'text/csv', key='dl_fc')

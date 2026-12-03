@@ -95,9 +95,9 @@ def test_no_false_alarm_wording_in_pages():
 
 def test_tariff_adds_rand_columns(study_b):
     at = page('step2_page', {'study_B': study_b, 'analysis_source': 'B', 'tariff': 2.5})
-    table = at.dataframe[0].value
-    assert 'Above best level (R)' in table.columns
-    assert (abs(table['Above best level (R)'] - table['Above best level (kWh)'] * 2.5) < 0.05).all()
+    table = html_tables(at)[0]
+    kwh = table['Above best level (kWh)'].map(number)
+    assert (abs(table['Above best level (R)'].map(number) - kwh * 2.5) <= 0.5 + 0.0005 * kwh * 2.5).all()
     assert any(c.value.startswith('R ') for c in at.caption)      # rand on a line under the boxes
     assert all(len(m.value) <= 10 for m in at.metric)              # box values short enough not to be cut off
 
@@ -157,38 +157,137 @@ def test_limits_figures_match_saved_results(upload_a):
         assert online in text, online
 
 
-# ---------------------------------------------------------------- presentation (walkthrough fixes, 2 December 2026)
+# ---------------------------------------------------------------- presentation (walkthrough fixes, 2 and 3 December 2026)
 
-def test_tables_show_up_to_20_rows():
-    from views.analysis import table_height
-    assert table_height(5) < table_height(20) == table_height(50)        # longer tables scroll inside
-    assert table_height(20) >= 38 + 20 * 35
+import io        # noqa: E402
+import json      # noqa: E402
 
 
-def test_priority_table_fits_and_wraps(study_b):
+def html_tables(at):
+    """The HTML tables on a page, as DataFrames (cells as shown)."""
+    return [pd.read_html(io.StringIO(m.value), keep_default_na=False)[0].astype(str)
+            for m in at.markdown if 'class="sme"' in m.value]
+
+
+def html_sources(at):
+    return [m.value for m in at.markdown if 'class="sme"' in m.value]
+
+
+def chart_specs(at):
+    return [json.loads(c.proto.spec) for c in at.get('arrow_vega_lite_chart')]
+
+
+def number(text):
+    return float(str(text).replace(',', ''))
+
+
+def test_tables_show_up_to_20_rows_then_scroll():
+    from views.display import table_html
+    assert '<div class="sme-wrap sme-scroll">' not in table_html(pd.DataFrame({'a': range(20)}))
+    assert '<div class="sme-wrap sme-scroll">' in table_html(pd.DataFrame({'a': range(21)}))
+
+
+def test_table_cells_never_break_words():
+    from views.display import CSS, table_html
+    assert 'word-break: normal' in CSS and 'overflow-wrap: normal' in CSS and 'hyphens: none' in CSS
+    html = table_html(pd.DataFrame({'Month': ['2022-06'], 'State': ['Automatic production'], 'kWh': [1234.5]}), {'kWh': 1})
+    assert '<td class="nw">2022-06</td>' in html                        # no space: kept on one line
+    assert '<td class="num">1,234.5</td>' in html                        # numbers never wrap
+    assert 'width: auto; max-width: 100%' in CSS                         # narrow columns, never wider than the page
+
+
+def test_empty_cells_show_a_dash():
+    from views.display import table_html
+    html = table_html(pd.DataFrame({'a': [None, float('nan'), '-', ''], 'b': [1.0, None, 2.0, 3.0]}), {'b': 0})
+    assert html.count('>–<') == 5 and 'None' not in html and 'nan' not in html
+
+
+def test_priority_table_short_headers_whole_events_and_own_line_checks(study_b):
     at = page('step5_page', {'study_B': study_b, 'analysis_source': 'B'})
-    table = at.table[0].value
-    assert 'Suggested first check' in table.columns and 'Machine' in table.columns
-    assert len(table.columns) <= 8                                       # key columns only; all in the download
-    assert 'Other machines' in set(table['Machine'])
+    source = html_sources(at)[0]
+    table = html_tables(at)[0]
+    assert list(table.columns) == ['#', 'Machine', 'Candidate excess (kWh)', 'Events', 'Main state', 'Recurring pattern',
+                                   'Idle above best level (kWh)']
+    rows = table[table['#'].str.fullmatch(r'\d+')]
+    assert rows['Events'].str.fullmatch(r'\d+').all()                    # whole numbers
+    assert source.count('Suggested first check:') == len(rows)           # one line under each machine
+    assert 'Other machines' in set(rows['Machine'])
+    assert '•' not in source and 'None' not in source
 
 
-def test_heatmap_labelled_machine(study_b):
+def test_recurring_patterns_table_columns():
+    from sme_energy.builtin import load_study_results
+    at = page('step5_page', {'study_A': load_study_results('A'), 'analysis_source': 'A'})
+    recurring = html_tables(at)[1]
+    assert list(recurring.columns) == ['Machine', 'Start', 'Days', 'Candidate excess (kWh)', 'Typical hours', 'Main state',
+                                       'Weekdays']
+
+
+def test_heatmap_is_a_chart_labelled_machine(study_b):
     at = page('step5_page', {'study_B': study_b, 'analysis_source': 'B'})
-    heatmap = at.dataframe[-1].value
-    assert heatmap.columns[0] == 'Machine' and 'machine_label' not in heatmap.columns
+    spec = chart_specs(at)[-1]
+    assert spec['mark']['type'] == 'rect' and spec['encoding']['y']['field'] == 'Machine'
+    assert 'machine_label' not in json.dumps(spec)
 
 
-@pytest.mark.parametrize('source', ['B', 'upload'])
-def test_chart_opens_on_most_candidate_excess(study_b, upload_a, source):
+def test_charts_cannot_zoom(study_b):
+    for name in ('step2_page', 'step4_page', 'step5_page', 'forecast_page'):
+        at = page(name, {'study_B': study_b, 'analysis_source': 'B'})
+        for spec in chart_specs(at):
+            assert 'params' not in json.dumps(spec)                      # no scale binding = no wheel zoom or pan
+
+
+def test_step4_chart_breaks_at_gaps_marks_flags_and_uses_distinct_colours(study_b):
+    from views.display import COLORS, segments
+    times = pd.to_datetime(['2022-09-05 08:00', '2022-09-05 09:00', '2022-09-05 16:00', '2022-09-06 08:00'])
+    assert list(segments(times)) == [1, 1, 2, 3]                         # a new line after every missing hour
+    at = page('step4_page', {'study_B': study_b, 'analysis_source': 'B'})
+    spec = json.dumps(chart_specs(at)[0])
+    assert '"segment"' in spec and '"circle"' in spec and 'Flagged hour' in spec
+    assert COLORS['blue'] in spec and COLORS['orange'] in spec and COLORS['red'] in spec
+
+
+def test_events_table_columns(study_b):
+    at = page('step4_page', {'study_B': study_b, 'analysis_source': 'B'})
+    events = html_tables(at)[1]
+    assert list(events.columns) == ['Machine', 'Start', 'Hours', 'Expected (kWh)', 'Excess (kWh)', 'State', 'Explanation']
+
+
+def test_coverage_is_a_grid_without_none(study_b):
+    at = page('step1_page', {'study_B': study_b, 'analysis_source': 'B'})
+    spec = chart_specs(at)[0]
+    assert spec['mark']['type'] == 'rect' and spec['encoding']['color']['field'] == 'Coverage (%)'
+    assert all('None' not in s for s in html_sources(at))
+
+
+def test_step2_bars_in_order_of_energy_above_best_level(study_b):
+    at = page('step2_page', {'study_B': study_b, 'analysis_source': 'B'})
+    spec = chart_specs(at)[0]
+    table = html_tables(at)[0]
+    assert spec['encoding']['y']['sort'] == list(table['Machine'])
+    assert spec['encoding']['color']['scale']['domain'] == ['Mean idle power', 'Best level']   # short legend labels
+
+
+def test_forecast_chart_opens_on_machine_with_most_energy():
+    from sme_energy.forecast import load_saved_predictions
+    at = AppTest.from_function(run_page, args=(str(APP), 'forecast_page'), default_timeout=120)
+    at.session_state['analysis_source'] = 'A'
+    at.run()
+    predictions = load_saved_predictions('A')
+    assert at.selectbox[0].value == predictions.groupby('asset')['energy_kwh'].sum().idxmax()
+    assert '"segment"' in json.dumps(chart_specs(at)[0])
+
+
+def test_chart_opens_on_most_candidate_excess(study_b, upload_a):
     from views.analysis import default_chart_choice
-    session = {'study_B': study_b, 'analysis_source': 'B'} if source == 'B' else {**upload_a, 'analysis_source': 'upload'}
-    checked = (study_b if source == 'B' else upload_a['upload_results'])['step4']['checked']
-    machine, week = default_chart_choice(checked)
-    weekly = checked.assign(week=checked['hour_local'].dt.tz_localize(None).dt.to_period('W')).groupby(
-        ['asset', 'week'])['candidate_excess_kwh'].sum()
-    assert weekly.max() > 0 and weekly.idxmax()[0] == machine
-    at = page('step4_page', session)
-    values = [s.value for s in at.selectbox]
-    assert machine in values and week in values
-    assert not any('0 flagged hours' in c.value for c in at.caption)
+    for source, session, checked in [('B', {'study_B': study_b, 'analysis_source': 'B'}, study_b['step4']['checked']),
+                                     ('upload', {**upload_a, 'analysis_source': 'upload'},
+                                      upload_a['upload_results']['step4']['checked'])]:
+        machine, week = default_chart_choice(checked)
+        weekly = checked.assign(week=checked['hour_local'].dt.tz_localize(None).dt.to_period('W')).groupby(
+            ['asset', 'week'])['candidate_excess_kwh'].sum()
+        assert weekly.max() > 0 and weekly.idxmax()[0] == machine
+        at = page('step4_page', session)
+        values = [s.value for s in at.selectbox]
+        assert machine in values and week in values
+        assert not any(c.value.startswith('0 flagged hours') for c in at.caption)

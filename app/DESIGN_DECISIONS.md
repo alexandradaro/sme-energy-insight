@@ -4,7 +4,7 @@ This log lists every rule the prototype applies to **uploaded data** that the st
 
 Tests are named as `file::test`. Run them all with `python -m pytest tests` from the `app` folder.
 
-Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; repository prepared).
+Last updated: 3 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; repository prepared; presentation H6–H7).
 
 ---
 
@@ -266,16 +266,33 @@ Last updated: 2 December 2026 (build tasks 1–11; rules C4, C5 and D1 revised; 
 - **Tests:** `test_analysis_pages.py::test_pages_on_study_example` (a download button on every page); `test_privacy.py::test_no_cache_writes_or_logging_in_app_code`.
 
 
-**H6. Presentation of tables and charts**
-- **Value:**
-  - Tables show up to 20 rows without scrolling inside the table. Longer tables scroll, and their CSV download holds every row.
-  - Step 5's priority list shows the key columns: priority, machine, candidate excess, events, main state, recurring pattern, idle energy above the best level, inconsistent records (when any) and the suggested first check. It is a static table, so the first checks wrap instead of being cut off. The download holds every column.
-  - Machine columns are wide enough for "Other machines". The Step 5 heatmap's first column is labelled "Machine", and its hours are written as 08:00 and so on.
-  - Step 4's chart opens on the machine and week with the most candidate excess (or else the most flagged hours) for both study examples and uploads.
-  - On the Upload page, the shift fields appear only when "Shifts on set days" is chosen. The working-pattern choice sits above the settings form so that the fields appear at once.
-- **Reason:** walkthrough screenshots of the live app (2 December 2026) showed the priority table cut off at the right, tables of 10 visible rows, a chart opening on a week with no flags, the internal label `machine_label`, and shift fields shown for 24/7 plants.
-- **Decided by:** the author (2 December 2026).
-- **Tests:** `test_analysis_pages.py::test_tables_show_up_to_20_rows`, `::test_priority_table_fits_and_wraps`, `::test_heatmap_labelled_machine`, `::test_chart_opens_on_most_candidate_excess`, `test_upload_page.py::test_shift_fields_only_for_shift_plants`.
+**H6. Tables fit the page**
+- **Value:** results tables are plain HTML tables (`views/display.py`):
+  - **Wrapping:** words never break mid-word (text wraps only at spaces, and a value without spaces, such as 2022-06, stays on one line), and numbers never wrap.
+  - **Formatting:** empty cells show "–", events and counts are whole numbers, and headers are short.
+  - **Width:** each table is only as wide as its contents, so machine columns stay narrow, and never wider than the page.
+  - **Length:** up to 20 rows show without scrolling; longer tables scroll inside a box.
+  - **Downloads:** every table has a CSV download with all rows and columns.
+  - **Step 5 priority list:** the columns are #, Machine, Candidate excess (kWh), Events, Main state, Recurring pattern, Idle above best level (kWh) and, when any, Inconsistent records (kWh). The suggested first check is on its own line under each machine.
+  - **Recurring patterns:** Machine, Start, Days, Candidate excess (kWh), Typical hours, Main state, Weekdays.
+  - **Step 4 events:** Machine, Start, Hours, Expected (kWh), Excess (kWh), State, Explanation (group and reason together). Actual energy (expected + excess) is in the download.
+  - **Step 1 coverage:** a machine-by-month colour grid, because 20 months do not fit as table columns. A blank cell means no possible hours; the exact values are shown on hover and are in the download.
+  - **Upload page:** the shift fields appear only for "Shifts on set days".
+- **Reason:** the author's review of the live app at about 800 px wide (3 December 2026), where the page has 512–544 px beside the open sidebar. Streamlit's interactive tables split words and headers ("Pri/ori/ty"), showed events as 3.0000 and empty cells as "•", and were wider than the page.
+- **Checked:** every page was rendered at 800 px and 1,280 px for both study examples and the Company A example upload, 25 page views at each width, with no error and no table wider than its box.
+- **Decided by:** the author (2 and 3 December 2026).
+- **Tests:** `test_analysis_pages.py::test_tables_show_up_to_20_rows_then_scroll`, `::test_table_cells_never_break_words`, `::test_empty_cells_show_a_dash`, `::test_priority_table_short_headers_whole_events_and_own_line_checks`, `::test_recurring_patterns_table_columns`, `::test_events_table_columns`, `::test_coverage_is_a_grid_without_none`, `test_upload_page.py::test_shift_fields_only_for_shift_plants`.
+
+**H7. Charts**
+- **Value:** charts are drawn with Altair and cannot be zoomed or panned, so scrolling the page never distorts them.
+  - **Hourly charts (Step 4, Forecast):** lines break wherever an hour is missing (nights, weekends, gaps), and the series have clearly different colours: actual blue, expected or forecast orange, threshold or persistence grey dashed.
+  - **Step 4 chart:** flagged hours are red points, as in notebook 07. It opens on the machine and week with the most candidate excess.
+  - **Forecast chart:** opens on the machine with the most energy, in its week with the most energy.
+  - **Step 2:** horizontal bars per machine, in order of energy above the best level, with legend labels "Mean idle power" and "Best level", so every machine label shows at any width.
+  - **Step 5:** a coloured machine-by-hour heatmap.
+- **Reason:** the author's review (3 December 2026): lines joined across nights and weekends, flags were not marked, the two blues looked alike, scrolling zoomed the chart (to a y-axis of −1,200), machines were sorted as text (0, 1, 10, 12, 2), legend labels were cut off, the forecast opened on Machine 0 (where the forecast is worse than persistence), and the Step 5 grid needed sideways scrolling.
+- **Decided by:** the author (3 December 2026).
+- **Tests:** `test_analysis_pages.py::test_charts_cannot_zoom`, `::test_step4_chart_breaks_at_gaps_marks_flags_and_uses_distinct_colours`, `::test_chart_opens_on_most_candidate_excess`, `::test_step2_bars_in_order_of_energy_above_best_level`, `::test_heatmap_is_a_chart_labelled_machine`, `::test_forecast_chart_opens_on_machine_with_most_energy`.
 ---
 
 ## I. Forecast

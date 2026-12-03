@@ -105,7 +105,9 @@ def test_forecast_page_study_matches_saved_metrics(company):
     assert not at.exception, at.exception
     saved = pd.read_csv(ROOT / 'results' / ('05_company_A' if company == 'A' else '06_company_B') / 'test_metrics.csv')
     saved = saved.set_index(['Model', 'Feature set'])
-    shown = at.dataframe[0].value.set_index('Method')
+    import io
+    html = next(m.value for m in at.markdown if 'class="sme"' in m.value)
+    shown = pd.read_html(io.StringIO(html))[0].set_index('Method')
     assert np.isclose(shown.loc['XGBoost forecast', 'MAE (kWh)'], round(saved.loc[('XGBoost', 'Full'), 'MAE'], 3))
     assert np.isclose(shown.loc['Persistence', 'MAE (kWh)'], round(saved.loc[('Persistence', '-'), 'MAE'], 3))
 

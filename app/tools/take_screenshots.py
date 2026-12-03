@@ -1,6 +1,6 @@
 """Walkthrough screenshots of the live app, in one browser session (Playwright, headless Chromium).
 
-Usage (from the app folder):  python tools/take_screenshots.py OUTPUT_FOLDER [APP_URL]
+Usage (from the app folder):  python tools/take_screenshots.py OUTPUT_FOLDER [APP_URL] [WIDTH]
 Default APP_URL: the live app. Pages are reached through the sidebar links so the session (data source, upload) is
 kept. Each page is captured at full length once it has finished computing.
 """
@@ -11,8 +11,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 OUT = Path(sys.argv[1])
-URL = (sys.argv[2] if len(sys.argv) > 2 else 'https://sme-energy-insight.streamlit.app').rstrip('/') + '/~/+/'
-WIDTH, HEIGHT = 1440, 900
+BASE = (sys.argv[2] if len(sys.argv) > 2 else 'https://sme-energy-insight.streamlit.app').rstrip('/')
+URL = BASE + '/' if 'localhost' in BASE else BASE + '/~/+/'      # Streamlit Cloud serves the app inside /~/+/
+WIDTH, HEIGHT = (int(sys.argv[3]) if len(sys.argv) > 3 else 1440), 900
 EXAMPLE_A = 'Company A example (about 7 months, 24/7)'
 
 
