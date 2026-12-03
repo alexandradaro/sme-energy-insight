@@ -24,6 +24,7 @@ def wait_idle(page, timeout=420):
     while time.time() < deadline:
         busy = page.evaluate("""() => !!document.querySelector('[data-testid="stSpinner"]') ||
                                  !!document.querySelector('[data-testid="stStatusWidget"] [data-testid="stStatusWidgetRunningIcon"]') ||
+                                 /\bStop\b/.test((document.querySelector('[data-testid="stStatusWidget"]') || {}).innerText || '') ||
                                  !document.querySelector('[data-testid="stMain"]')""")
         if not busy:
             page.wait_for_timeout(1500)
@@ -34,6 +35,8 @@ def wait_idle(page, timeout=420):
 
 def shoot(page, name):
     """Full-length screenshot of the main area: grow the window to the page's height, capture, shrink back."""
+    page.mouse.move(WIDTH - 5, HEIGHT - 5)           # pointer off the menu, so no item is shown as hovered
+    wait_idle(page)
     height = page.evaluate("""() => {
         const main = document.querySelector('[data-testid="stMain"]');
         return Math.max(main ? main.scrollHeight : 0, document.body.scrollHeight);
