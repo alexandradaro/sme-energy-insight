@@ -586,7 +586,8 @@ def forecast_page():
                                  ('XGBoost forecast', display.COLORS['orange'], False),
                                  ('Persistence', display.COLORS['grey'], True)])
     machine_table = metrics(predictions[predictions['asset'] == machine]).reset_index()
-    st.caption(f"Machine {machine}, whole period: forecast MAE {machine_table.iloc[0]['MAE (kWh)']:.3g} kWh, "
+    name = machine if str(machine).lower().startswith('machine') else f"Machine {machine}"
+    st.caption(f"{name}, whole period: forecast MAE {machine_table.iloc[0]['MAE (kWh)']:.3g} kWh, "
                f"persistence MAE {machine_table.iloc[1]['MAE (kWh)']:.3g} kWh. The chart opens on the machine with the "
                "most energy, in its week with the most energy. Lines break where hours are missing.")
     download = predictions.assign(hour_local=predictions['hour_local'].astype(str)).drop(columns=['hour_utc'], errors='ignore')

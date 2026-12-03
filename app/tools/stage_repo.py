@@ -1,7 +1,8 @@
 """Copy exactly the files for the public repository into a separate folder (default ~/sme-energy-insight).
 
 Only listed files are copied: the app (without caches and without repo_files/), the 22 data files the app and its
-tests read, and the top-level README, LICENSE and .gitignore from app/repo_files/. Notebooks, raw data, backups and
+tests read, the walkthrough and its screenshots (Walkthrough/ -> docs/), and the top-level README, LICENSE and
+.gitignore from app/repo_files/. Notebooks, raw data, backups and
 thesis files are never copied. Running it again replaces the copied files and keeps the folder's .git history.
 Run from the app folder:  python tools/stage_repo.py [target folder]
 """
@@ -27,6 +28,7 @@ DATA_FILES = [
     'results/08_decision_support/priority_list.csv', 'results/08_decision_support/recurring_patterns.csv',
     'results/08_decision_support/test_hours_with_flags.parquet',
 ]
+WALKTHROUGH = PROJECT / 'Walkthrough'
 SKIP_DIRS = {'__pycache__', '.pytest_cache', 'repo_files'}
 SKIP_NAMES = {'.DS_Store'}
 
@@ -44,7 +46,9 @@ def main():
         if child.name != '.git':
             shutil.rmtree(child) if child.is_dir() else child.unlink()
     copies = list(app_files()) + [(PROJECT / f, Path(f)) for f in DATA_FILES] + \
-        [(APP / 'repo_files' / name, Path(name)) for name in ('README.md', 'LICENSE', '.gitignore')]
+        [(APP / 'repo_files' / name, Path(name)) for name in ('README.md', 'LICENSE', '.gitignore')] + \
+        [(WALKTHROUGH / 'walkthrough.md', Path('docs/walkthrough.md'))] + \
+        [(f, Path('docs/screenshots') / f.name) for f in sorted((WALKTHROUGH / 'screenshots').glob('*.png'))]
     total = 0
     for source, relative in copies:
         destination = TARGET / relative

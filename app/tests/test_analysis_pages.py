@@ -137,10 +137,14 @@ def test_limits_figures_match_saved_results(upload_a):
     events = pd.read_csv(ROOT / 'results' / '07_detection' / 'test_events_main_detector.csv')
     not_checkable_a = (events[events['Company'] == 'A']['Group'] == 'Not checkable').mean() * 100
     example_a = upload_a['upload_results']['step4']['checked']['flagged'].mean() * 100
+    hours_b = pd.read_parquet(ROOT / 'results' / '08_decision_support' / 'test_hours_with_flags.parquet')
+    hours_b = hours_b[hours_b['Company'] == 'B']
 
     expected = {
         f"{b['Flagged hours (%)']:.2f}%": 'Company B test hours flagged',
         f"{example_a:.2f}%": 'Company A example hours flagged',
+        f"{hours_b['flagged'].mean() * 100:.2f}%": 'Company B share flagged over all test hours (Step 4)',
+        f"{len(hours_b):,} test hours": 'Company B number of test hours',
         f"{b['Event recall (%)']:.1f}%": 'Company B event recall',
         f"{int(sustained_b['Detected'] / sustained_b['Events'] * 1000) / 10:.1f}%": 'Company B sustained recall (as printed in 07)',
         f"{b['Energy recovered (%)']:.1f}%": 'Company B energy recovered',
@@ -151,7 +155,7 @@ def test_limits_figures_match_saved_results(upload_a):
     }
     for figure, meaning in expected.items():
         assert figure in text, f"{meaning}: {figure} not on the Limits page"
-    assert expected.keys() >= {'2.81%', '2.58%'}
+    assert expected.keys() >= {'2.81%', '2.48%', '5,118 test hours', '2.58%'}
     # Reported from the online app by the author (2 December 2026); not computable here (DESIGN_DECISIONS G5)
     for online in ('2.72%', '50 events', '283 kWh'):
         assert online in text, online
@@ -291,3 +295,12 @@ def test_chart_opens_on_most_candidate_excess(study_b, upload_a):
         values = [s.value for s in at.selectbox]
         assert machine in values and week in values
         assert not any(c.value.startswith('0 flagged hours') for c in at.caption)
+
+
+@pytest.mark.parametrize('source', ['B', 'upload'])
+def test_forecast_caption_names_machine_once(study_b, upload_a, source):
+    """'Machine 3' for the study example, 'Machine 8' for the upload: never 'Machine Machine 8' (3 December 2026)."""
+    state = {'study_B': study_b, 'analysis_source': 'B'} if source == 'B' else {**upload_a, 'analysis_source': 'upload'}
+    at = page('forecast_page', state)
+    line = next(c.value for c in at.caption if 'whole period' in c.value)
+    assert line.startswith('Machine ') and 'Machine Machine' not in line, line

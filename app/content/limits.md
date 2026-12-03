@@ -12,7 +12,7 @@ What the results can and cannot show. Read this before acting on any flag.
 
 The settings were chosen in the study to flag no more than 2% of hours in a period with no known excess. In practice the share can be higher:
 
-- **Company B, test period:** with the settings that the app also uses for uploads (q = 0.90, k = 3), the detector flagged **2.81%** of test hours, above the 2% limit.
+- **Company B, test period:** with the settings that the app also uses for uploads (q = 0.90, k = 3), the detector flagged **2.81%** of test hours, above the 2% limit. This is measured, as in the detection test, on the test hours with a complete history of earlier hours. Over all 5,118 test hours, Step 4 shows **2.48%**.
 - **Company A example file:** run through the upload path with the same settings, the detector flagged **2.58%** of its checked hours (September and October 2022) on the computer where the study was run, and **2.72%** on the online app (see Section 7).
 
 On your data, a higher share may mean real excess, or that the model fits your machines less well. The app does not tune its settings to each firm.
